@@ -14,7 +14,7 @@ from core.models import (
     PropertyType,
     SearchLog,
 )
-from public.services.scope import visible_properties, with_card_data
+from public.services.scope import portal_ids, visible_properties, with_card_data
 
 PURPOSE_CASE = Case(
     When(sale_price__isnull=False, then=Value("SALE")),
@@ -52,10 +52,16 @@ class HomeService:
         return self.scope().count()
 
     def top_searches(self, limit=15, days=90):
-        """Combinações mais buscadas (SearchLog); sem registros, usa as combinações com mais anúncios."""
+        """Combinações mais buscadas (SearchLog); sem registros, usa as combinações com mais anúncios.
+
+        Portal combinado (Serra) soma as buscas dos portais que agrega, como já faz com os imóveis:
+        com só as próprias, um domínio novo mostraria uma ou duas combinações por meses.
+        """
         desde = timezone.now() - timedelta(days=days)
         logs = (
-            SearchLog.objects.filter(portal=self.portal, created_at__gte=desde, property_type__isnull=False, neighborhood__isnull=False)
+            SearchLog.objects.filter(
+                portal_id__in=portal_ids(self.portal), created_at__gte=desde, property_type__isnull=False, neighborhood__isnull=False
+            )
             .values(
                 "purpose",
                 "property_type__name",

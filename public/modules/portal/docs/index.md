@@ -54,7 +54,8 @@ sort_order}`, só ativos), `total_properties`.
 ## GET .../top-searches/
 
 Usa `SearchLog` dos últimos 90 dias agrupado por objetivo + tipo + bairro. Sem
-registros, usa as combinações com mais anúncios.
+registros, usa as combinações com mais anúncios. Portal combinado (Serra) soma
+as buscas dele e dos portais que agrega.
 
 `data[]`: `purpose` (`SALE` | `RENT` | `SEASONAL`), `property_type`
 (`{name, slug}`), `city` (`{name, slug, state_code}`), `neighborhood`
