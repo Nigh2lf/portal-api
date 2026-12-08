@@ -132,7 +132,7 @@ Jobs ativos (horário do relógio do servidor, ver `timedatectl`):
 
 | Hora | Nome | O que chama |
 |---|---|---|
-| 00:00 | importação XML da API | `python manage.py import_xml --window --origin cron` (roda até `XML_IMPORT_WINDOW_END`, sem corte de 20 minutos; saída em `journalctl -t portal-cron`) |
+| 03:00 (00:00 de Brasília; o servidor está em UTC) | importação XML da API | `python manage.py import_xml --window --origin cron` (roda até `XML_IMPORT_WINDOW_END`, sem corte de 20 minutos; saída em `journalctl -t portal-cron`) |
 | 01:00 | `salvar-todos-xml` | `https://petropolisimoveis.com/xml/salvartodosxml.php?ModoTeste=1` |
 | 02:00 | `salvar-todos-xml-local` | `https://petropolisimoveis.com/xml/salvartodosxmllocal.php?ModoTeste=1` |
 | 03:00 | `importar-xml` | `https://petropolisimoveis.com/xml/importarxml.php?t=123` |
