@@ -7,6 +7,7 @@ from core.classes.exception_handler import envelope_success
 from core.models import Portal
 from public.modules.register.serializer import PublicRegisterSerializer
 from public.modules.register.service import RegisterService
+from public.services.sender import client_ip
 
 
 class PublicRegisterViewSet(BaseViewSet):
@@ -32,7 +33,7 @@ class PublicRegisterViewSet(BaseViewSet):
         portal = self.get_portal()
         serializer = PublicRegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        advertiser, refresh = RegisterService(portal).register(serializer.validated_data)
+        advertiser, refresh = RegisterService(portal, client_ip(request)).register(serializer.validated_data)
         return envelope_success(
             data={
                 "advertiser_id": advertiser.pk,

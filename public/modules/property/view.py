@@ -10,7 +10,6 @@ from core.models import (
     Advertiser,
     Property,
     PropertyContactClick,
-    PropertyInquiry,
     PropertyPhoto,
     PropertyView,
 )
@@ -25,13 +24,14 @@ from public.modules.property.serializer import (
     PublicSearchResultSerializer,
 )
 from public.modules.property.service import PURPOSE_PRICE_FIELD, SearchFilters, SearchService
+from public.modules.property.service.inquiry_service import InquiryService
 from public.services.scope import (
     attach_advertiser_totals,
     cached_portal,
     visible_properties,
     with_card_data,
 )
-from public.services.sender import client_ip, ensure_sender_allowed
+from public.services.sender import client_ip
 
 MAX_IDS = 100
 
@@ -215,24 +215,9 @@ class PublicPropertyViewSet(BaseViewSet):
         portal = self.get_portal()
         serializer = PublicInquirySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        dados = serializer.validated_data
-        prop = visible_properties(portal).select_related("advertiser").filter(pk=dados["property"]).first()
-        if prop is None:
-            raise ValidationError({"property": ["Imóvel não encontrado."]})
-        ip = client_ip(request)
-        ensure_sender_allowed(dados["email"], ip)
-        inquiry = PropertyInquiry.objects.create(
-            advertiser=prop.advertiser,
-            property=prop,
-            property_reference_code=prop.reference_code,
-            portal=portal,
-            name=dados["name"],
-            email=dados["email"],
-            phone=dados.get("phone", ""),
-            message=dados["message"],
-            contact_preferences=dados.get("contact_preferences", []),
-            ip_address=ip,
-            referer=(request.META.get("HTTP_REFERER") or "")[:2000],
+        inquiry = InquiryService(portal, client_ip(request)).create(
+            serializer.validated_data,
+            referer=request.META.get("HTTP_REFERER") or "",
             is_mobile=is_mobile(request),
         )
         return envelope_success(data={"id": inquiry.pk}, http_status=201)

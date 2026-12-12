@@ -1,0 +1,501 @@
+"""E-mails dos portais: leads, cadastro, troca de senha e relatórios.
+
+Cada função monta destinatários e conteúdo seguindo o legado (``Contato.php``,
+``ImovelEncomenda*.php``, ``Contactar.php``, ``Cadastro.php``,
+``EstatisticaDispararRelatorio.php`` e o relatório da carga do XML) e chama
+``send_template_email``. Nenhuma levanta: devolvem quantos e-mails o provedor aceitou.
+
+Os services chamam estas funções por ``run_after_commit`` para o visitante não
+esperar o provedor.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from django.conf import settings
+from django.db.models import Q
+
+from core.models import Advertiser, Portal, PropertyPhoto
+from core.services.portal_urls import absolute_media_url, portal_site_url
+from core.services.services_emails import send_template_email
+
+logger = logging.getLogger(__name__)
+
+PURPOSE_LABELS = {"SALE": "Comprar", "RENT": "Alugar", "SEASONAL": "Temporada"}
+CONTACT_PREFERENCE_LABELS = {"WHATSAPP": "WhatsApp", "PHONE": "Telefone", "EMAIL": "E-mail"}
+AUTOMATIC_NOTE = "Este e-mail é enviado automaticamente, por favor não responda."
+
+
+# ---------------------------------------------------------------------------
+# Marca e remetente por portal
+# ---------------------------------------------------------------------------
+def portal_email_context(portal: Portal | None, **extra) -> dict:
+    """Contexto de marca do portal para os templates (nome, logo, cor e e-mail de atendimento)."""
+    if portal is None:
+        return dict(extra)
+    ctx = {
+        "brand_name": portal.name,
+        "support_address": portal.email,
+        "site_url": portal_site_url(portal),
+    }
+    logo = absolute_media_url(portal.logo)
+    if logo:
+        ctx["logo_url"] = logo
+    if portal.primary_color:
+        ctx["primary_color"] = portal.primary_color
+    ctx.update(extra)
+    return ctx
+
+
+def portal_sender(portal: Portal | None) -> dict:
+    """Remetente com o nome do portal; o endereço do portal só com ``EMAIL_SENDER_USE_PORTAL_ADDRESS``."""
+    if portal is None:
+        return {}
+    sender = {"sender_name": portal.name}
+    if getattr(settings, "EMAIL_SENDER_USE_PORTAL_ADDRESS", False) and portal.email:
+        sender["sender_email"] = portal.email
+    return sender
+
+
+def _send(portal, *, to_email, to_name="", subject, template="notification.html", context=None, **kwargs) -> int:
+    ok = send_template_email(
+        to_email=to_email,
+        to_name=to_name,
+        subject=subject,
+        template=template,
+        context=portal_email_context(portal, **(context or {})),
+        **portal_sender(portal),
+        **kwargs,
+    )
+    return int(bool(ok))
+
+
+def _money(value) -> str:
+    if value is None:
+        return ""
+    inteiro, _, centavos = f"{value:,.2f}".partition(".")
+    return f"R$ {inteiro.replace(',', '.')},{centavos}"
+
+
+def _row(label, value):
+    return {"label": label, "value": value} if value not in (None, "") else None
+
+
+def _rows(*rows):
+    return [r for r in rows if r]
+
+
+def _region(portal: Portal) -> str:
+    """Texto da região do portal no e-mail de boas-vindas (legado: ``G_NomeCidadeEstado``)."""
+    combined = list(portal.combined_portals.select_related("main_city"))
+    if combined:
+        names = [p.main_city.name for p in combined if p.main_city_id]
+        if len(names) > 1:
+            return f"{', '.join(names[:-1])} e {names[-1]}"
+    city = portal.main_city
+    return f"{city.name}/{city.state.code}" if city else portal.name
+
+
+# ---------------------------------------------------------------------------
+# Leads do site
+# ---------------------------------------------------------------------------
+def send_contact_message_email(message_id) -> int:
+    """"Fale conosco": e-mail ao portal, com resposta direto ao visitante (legado: ``Contato.php``)."""
+    from core.models import ContactMessage
+
+    message = ContactMessage.objects.select_related("portal").filter(pk=message_id).first()
+    if message is None:
+        return 0
+    portal = message.portal
+    subject = f"[Contato Site] - {message.subject}" if message.subject else f"[Contato Site] - {message.name}"
+    return _send(
+        portal,
+        to_email=portal.email,
+        to_name=portal.name,
+        subject=subject,
+        reply_to=message.email,
+        tags=["contact"],
+        context={
+            "heading": "Nova mensagem pelo site",
+            "rows": _rows(
+                _row("Nome", message.name),
+                _row("E-mail", message.email),
+                _row("Telefone", message.phone),
+                _row("Assunto", message.subject),
+            ),
+            "message": message.message,
+            "note": "Responda este e-mail para falar direto com o visitante.",
+            "footer_note": f"Mensagem enviada pelo formulário de contato do {portal.name}.",
+        },
+    )
+
+
+def _property_request_rows(request):
+    faixa = " a ".join(v for v in (_money(request.min_price), _money(request.max_price)) if v)
+    condominio = {True: "Dentro de condomínio", False: "Fora de condomínio"}.get(request.is_in_condominium, "")
+    return _rows(
+        _row("Nome", request.name),
+        _row("E-mail", request.email),
+        _row("Telefone", request.phone),
+        _row("Objetivo", PURPOSE_LABELS.get(request.purpose, request.purpose)),
+        _row("Tipo", request.property_type.name if request.property_type_id else ""),
+        _row("Cidade", request.city.name if request.city_id else ""),
+        _row("Bairro", request.neighborhood.name if request.neighborhood_id else ""),
+        _row("Faixa de valor", faixa),
+        _row("Condomínio", condominio),
+        _row("Recurso", request.get_funding_display() if request.funding else ""),
+    )
+
+
+def property_request_recipients(portal: Portal):
+    """Anunciantes que recebem a encomenda "parceiro": publicados, com o recurso no plano, do portal ou dos combinados."""
+    portal_ids = [portal.pk, *portal.combined_portals.values_list("pk", flat=True)]
+    return (
+        Advertiser.objects.alive()
+        .filter(portal_id__in=portal_ids, is_published=True, receives_property_requests=True)
+        .exclude(Q(email="") | Q(email__endswith="@sem-email.local"))
+        .only("id", "name", "email")
+        .order_by("name")
+    )
+
+
+def send_property_request_emails(request_id) -> int:
+    """
+    Encomenda de imóvel: ao portal sempre; na versão "parceiro", também a cada anunciante
+    que recebe encomendas (legado: ``ImovelEncomenda.php`` e ``ImovelEncomenda2.php``)
+
+    Returns:
+        quantidade de e-mails aceitos pelo provedor
+    """
+    from core.models import PropertyRequest
+
+    request = (
+        PropertyRequest.objects.select_related("portal", "property_type", "city", "neighborhood")
+        .filter(pk=request_id)
+        .first()
+    )
+    if request is None:
+        return 0
+    portal = request.portal
+    rows = _property_request_rows(request)
+    subject = f"[Encomenda de imóveis] - {portal.name}"
+    sent = 0
+
+    partners = list(property_request_recipients(portal)) if request.is_partner_broadcast else []
+    for advertiser in partners:
+        sent += _send(
+            portal,
+            to_email=advertiser.email,
+            to_name=advertiser.name,
+            subject=subject,
+            reply_to=request.email,
+            tags=["property_request", "partner"],
+            context={
+                "heading": "Um cliente está procurando imóvel",
+                "intro": f"{request.name} pediu ao {portal.name} um imóvel com o perfil abaixo. "
+                "Se você tiver algo assim, responda este e-mail para falar direto com o cliente.",
+                "rows": rows,
+                "message": request.message,
+                "message_label": "Observações",
+                "footer_note": f"Você recebe encomendas de imóveis porque seu plano no {portal.name} inclui esse recurso.",
+            },
+        )
+
+    partner_note = (
+        f"Encomenda enviada a {len(partners)} anunciante(s) parceiro(s)." if request.is_partner_broadcast else ""
+    )
+    sent += _send(
+        portal,
+        to_email=portal.email,
+        to_name=portal.name,
+        subject=subject,
+        reply_to=request.email,
+        tags=["property_request"],
+        context={
+            "heading": "Nova encomenda de imóvel",
+            "rows": rows,
+            "message": request.message,
+            "message_label": "Observações",
+            "note": partner_note,
+            "footer_note": f"Encomenda enviada pelo site do {portal.name}.",
+        },
+    )
+    return sent
+
+
+def send_advertiser_lead_email(lead_id) -> int:
+    """"Quero anunciar" (landing B2B): e-mail comercial ao portal (legado: ``landing2/index.php``)."""
+    from core.models import AdvertiserLead
+
+    lead = AdvertiserLead.objects.select_related("portal").filter(pk=lead_id).first()
+    if lead is None:
+        return 0
+    portal = lead.portal
+    return _send(
+        portal,
+        to_email=portal.email,
+        to_name=portal.name,
+        subject=f"[Quero anunciar] {lead.name}" + (f" - {lead.company}" if lead.company else ""),
+        reply_to=lead.email,
+        tags=["advertiser_lead"],
+        context={
+            "heading": "Novo interessado em anunciar",
+            "rows": _rows(
+                _row("Nome", lead.name),
+                _row("E-mail", lead.email),
+                _row("Telefone", lead.phone),
+                _row("Imobiliária", lead.company),
+            ),
+            "message": lead.message,
+            "footer_note": f"Contato enviado pela página Anunciar do {portal.name}.",
+        },
+    )
+
+
+def _cover_url(property_obj) -> str:
+    photo = (
+        PropertyPhoto.objects.filter(property=property_obj)
+        .order_by("-is_cover", "sort_order")
+        .only("image", "thumbnail", "source_url")
+        .first()
+    )
+    if photo is None:
+        return ""
+    return absolute_media_url(photo.thumbnail) or absolute_media_url(photo.image) or photo.source_url
+
+
+def send_property_inquiry_email(inquiry_id) -> int:
+    """
+    "Fale com o anunciante": e-mail ao anunciante com cópia ao portal e resposta ao visitante
+    (legado: ``Contactar.php``)
+    """
+    from core.models import PropertyInquiry
+
+    inquiry = (
+        PropertyInquiry.objects.select_related("portal", "advertiser", "property", "property__property_type", "property__neighborhood")
+        .filter(pk=inquiry_id)
+        .first()
+    )
+    if inquiry is None:
+        return 0
+    portal = inquiry.portal
+    advertiser = inquiry.advertiser
+    prop = inquiry.property
+    code = inquiry.property_reference_code or (prop.reference_code if prop else "")
+    link = f"{portal_site_url(portal)}/imovel/{prop.slug}" if prop else ""
+    preferences = ", ".join(CONTACT_PREFERENCE_LABELS.get(p, p) for p in inquiry.contact_preferences or [])
+    # Anunciante sem e-mail real (importado com o endereço provisório): o portal recebe e repassa.
+    has_email = advertiser.email and not advertiser.email.endswith("@sem-email.local")
+    to_email = advertiser.email if has_email else portal.email
+    return _send(
+        portal,
+        to_email=to_email,
+        to_name=advertiser.name,
+        subject=f"[Cód - {code}] - {inquiry.name} tem interesse no imóvel - {portal.name}",
+        reply_to=inquiry.email,
+        cc=[portal.email] if to_email != portal.email else [],
+        tags=["inquiry"],
+        context={
+            "heading": f"Houve interesse em um dos seus imóveis (código {code})",
+            "intro": prop.title if prop else "",
+            "image_url": _cover_url(prop) if prop else "",
+            "rows": _rows(
+                _row("Nome", inquiry.name),
+                _row("E-mail", inquiry.email),
+                _row("Telefone", inquiry.phone),
+                _row("Prefere contato por", preferences),
+            ),
+            "message": inquiry.message,
+            "button_url": link,
+            "button_label": "Ver o imóvel no portal" if link else "",
+            "note": "Responda este e-mail para falar direto com o interessado. A mensagem também fica em Ofertas recebidas, no seu painel.",
+            "footer_note": f"Você recebeu este contato por anunciar no {portal.name}.",
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Conta do anunciante
+# ---------------------------------------------------------------------------
+def send_advertiser_welcome_emails(advertiser_id) -> int:
+    """Cadastro pelo site: boas-vindas ao anunciante e aviso ao portal (legado: ``Cadastro.php``)."""
+    advertiser = (
+        Advertiser.objects.select_related("portal", "portal__main_city__state", "plan").filter(pk=advertiser_id).first()
+    )
+    if advertiser is None:
+        return 0
+    portal = advertiser.portal
+    site = portal_site_url(portal)
+    sent = _send(
+        portal,
+        to_email=advertiser.email,
+        to_name=advertiser.name,
+        subject=f"Bem-vindo(a) ao {portal.name}",
+        template="advertiser_welcome.html",
+        reply_to=portal.email,
+        tags=["welcome"],
+        context={
+            "name": advertiser.name,
+            "region": _region(portal),
+            "plan_name": advertiser.plan.name,
+            "pending_activation": not advertiser.is_published,
+            "panel_url": f"{site}/painel",
+        },
+    )
+    sent += _send(
+        portal,
+        to_email=portal.email,
+        to_name=portal.name,
+        subject=f"Novo Cadastro no site {portal.name}",
+        reply_to=advertiser.email,
+        tags=["new_advertiser"],
+        context={
+            "heading": "Novo anunciante cadastrado",
+            "rows": _rows(
+                _row("Nome", advertiser.name),
+                _row("Tipo", advertiser.get_type_display()),
+                _row("E-mail", advertiser.email),
+                _row("Telefone", advertiser.phone),
+                _row("Plano", advertiser.plan.name),
+                _row("Cupom de desconto", advertiser.coupon),
+                _row("Situação", "Publicado" if advertiser.is_published else "Aguardando ativação do plano"),
+            ),
+            "footer_note": f"Cadastro feito pelo site do {portal.name}.",
+        },
+    )
+    return sent
+
+
+def send_password_changed_email(user_id) -> int:
+    """Aviso ao anunciante de que a senha foi trocada pelo painel."""
+    from core.models import User
+
+    user = User.objects.filter(pk=user_id).first()
+    if user is None:
+        return 0
+    advertiser = Advertiser.objects.select_related("portal").filter(user=user).first()
+    portal = advertiser.portal if advertiser else None
+    return _send(
+        portal,
+        to_email=user.email,
+        to_name=user.name or "",
+        subject="Sua senha foi alterada",
+        tags=["password_changed"],
+        context={
+            "heading": "Sua senha foi alterada",
+            "intro": "A senha da sua conta acabou de ser trocada pelo painel do anunciante.",
+            "note": "Se não foi você, use \"Esqueci minha senha\" na página de login para criar uma nova "
+            f"e avise a equipe pelo e-mail {portal.email if portal else ''}.".strip(),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Relatórios
+# ---------------------------------------------------------------------------
+def send_monthly_report_email(advertiser, totals: dict, period_label: str) -> int:
+    """
+    Relatório mensal ao anunciante (legado: ``EstatisticaDispararRelatorio.php``)
+
+    Args:
+        advertiser: anunciante (com ``portal`` carregado)
+        totals: saída de ``AdvertiserStatsService.period``
+        period_label: ex.: "Novembro/2026"
+    """
+    portal = advertiser.portal
+
+    def fmt(n):
+        return f"{n:,}".replace(",", ".")
+
+    rows = [
+        {"label": "Total de imóveis", "value": fmt(totals["properties"])},
+        {"label": "Visualizações dos anúncios", "value": fmt(totals["views"])},
+        {"label": "Mensagens", "value": fmt(totals["inquiries"])},
+        {"label": "Telefonemas", "value": fmt(totals["phone_clicks"])},
+        {"label": "WhatsApp", "value": fmt(totals["whatsapp_clicks"])},
+    ]
+    if advertiser.receives_property_requests:
+        rows.append({"label": "Encomendas", "value": fmt(totals["property_requests"])})
+    return _send(
+        portal,
+        to_email=advertiser.email,
+        to_name=advertiser.name,
+        subject=f"{portal.name} - Relatório Mensal {advertiser.name}",
+        template="monthly_report.html",
+        reply_to=portal.email,
+        tags=["monthly_report"],
+        context={
+            "advertiser_name": advertiser.name,
+            "period_label": period_label,
+            "rows": rows,
+            "total_leads": fmt(totals["total_leads"]),
+            "panel_url": f"{portal_site_url(portal)}/painel/estatisticas",
+            "footer_note": AUTOMATIC_NOTE,
+        },
+    )
+
+
+def send_import_report_email(run, problems: list[dict], problems_more: int = 0) -> int:
+    """
+    Relatório da carga do XML ao anunciante (legado: ``Relatorio-Carga-Diaria.html``)
+
+    Args:
+        run: ``XmlImportRun`` concluída
+        problems: [{code, reason}] dos imóveis que ficaram de fora
+        problems_more: quantos ficaram fora da lista (limite do e-mail)
+    """
+    advertiser = run.advertiser
+    portal = advertiser.portal
+    bcc = getattr(settings, "XML_IMPORT_REPORT_EMAIL", "")
+    return _send(
+        portal,
+        to_email=advertiser.email,
+        to_name=advertiser.name,
+        subject=f"Relatório Importação - {advertiser.name}",
+        template="import_report.html",
+        reply_to=portal.email,
+        cc=[bcc] if bcc else None,
+        tags=["import_report"],
+        context={
+            "advertiser_name": advertiser.name,
+            "finished_at": run.finished_at or run.started_at,
+            "total": run.total_properties,
+            "valid": run.valid_properties,
+            "invalid": run.invalid_properties,
+            "problems": problems,
+            "problems_more": problems_more,
+            "docs_url": f"{portal_site_url(portal)}/integracao-xml",
+            "footer_note": AUTOMATIC_NOTE,
+        },
+    )
+
+
+def send_import_batch_summary_email(batch, summary: dict) -> int:
+    """Resumo do lote da importação para a equipe (``XML_IMPORT_REPORT_EMAIL``); sem destinatário, não envia."""
+    to_email = getattr(settings, "XML_IMPORT_REPORT_EMAIL", "")
+    if not to_email:
+        return 0
+    failures = [line for line in (batch.error_message or "").splitlines() if line.strip()]
+    portal = Portal.objects.filter(legacy_id=1).first()
+    return _send(
+        portal,
+        to_email=to_email,
+        subject=f"Importação XML: {batch.get_status_display()} ({batch.ok} ok, {batch.failed} com falha)",
+        tags=["import_batch"],
+        context={
+            "heading": f"Lote de importação {batch.get_origin_display().lower()}: {batch.get_status_display()}",
+            "rows": _rows(
+                _row("Início", batch.started_at.strftime("%d/%m/%Y %H:%M") if batch.started_at else ""),
+                _row("Anunciantes no lote", str(batch.total_advertisers)),
+                _row("Importados", str(summary.get("importados", batch.ok))),
+                _row("Com falha", str(batch.failed)),
+                _row("Já importados hoje", str(summary.get("ja_importados_hoje", 0))),
+                _row("Para a próxima noite", str(summary.get("para_proxima_noite", 0))),
+                _row("Cancelados", str(batch.cancelled)),
+            ),
+            "message": "\n".join(failures[:200]),
+            "message_label": "Falhas",
+            "footer_note": AUTOMATIC_NOTE,
+        },
+    )

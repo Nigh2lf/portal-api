@@ -25,6 +25,7 @@ from xml_import.services.cancellation import ImportCancelled, check_cancelled
 from xml_import.services.download import ImportFailed, download_and_normalize
 from xml_import.services.lock import lock
 from xml_import.services.photos import process_cover_photos
+from xml_import.services.reports import maybe_send_advertiser_report, send_batch_summary
 
 logger = logging.getLogger(__name__)
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
@@ -160,6 +161,7 @@ def import_advertiser(
         )
         advertiser.integration.last_imported_at = run.finished_at
         advertiser.integration.save(update_fields=["last_imported_at", "updated_at"])
+        maybe_send_advertiser_report(run, batch)
 
         return {
             **result.summary(),
@@ -216,6 +218,8 @@ def run_window(until=None, origin_label="cron"):
     task.finished_at = timezone.now()
     task.details = "\n".join([f"lote {batch.pk}", str(summary), batch.error_message])[:20000]
     task.save(update_fields=["status", "finished_at", "details", "updated_at"])
+    if "pulado" not in summary:
+        send_batch_summary(batch, summary)
     return summary
 
 

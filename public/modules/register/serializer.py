@@ -22,6 +22,7 @@ class PublicRegisterSerializer(serializers.Serializer):
     creci = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     coupon = serializers.CharField(max_length=45, required=False, allow_blank=True, default="")
     accepted_terms = serializers.BooleanField()
+    recaptcha_token = serializers.CharField(required=False, allow_blank=True)
 
     def validate_document(self, value):
         digits = re.sub(r"\D", "", value)

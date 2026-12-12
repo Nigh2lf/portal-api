@@ -133,3 +133,67 @@ O que faz para o anunciante:
   das URLs do legado, com miniatura 480x320 e capa marcada.
 - Preserva `updated_at` com a data de atualização do legado.
 - No fim limpa o cache público inteiro e avisa o site; o resultado sai no resumo (`cache:`).
+- Guarda a senha do legado em `Advertiser.legacy_password_md5`, aceita no primeiro
+  login (`core/backends.py`). Rodar de novo (a carga final da virada) não devolve o md5
+  a quem já entrou no portal novo.
+
+## `import_legacy_content` — dicas e blog do legado
+
+Dicas da tabela `dica` (banco do legado, `DB_PORTAL_ANTIGO_*`) e posts publicados do
+WordPress `blogportal`, que tem servidor e usuário próprios (`DB_BLOG_ANTIGO_HOST`,
+`_PORT`, `_USER`, `_PASSWORD`, `_NAME`; sem o host, o blog é pulado). Idempotente por
+`legacy_id`. A imagem destacada do post é baixada de
+`petropolisimoveis.com.br/blog/wp-content/uploads/` para o storage.
+
+```bash
+python manage.py import_legacy_content
+python manage.py import_legacy_content --only tips
+python manage.py import_legacy_content --only blog --blog-portal petropolis
+```
+
+## `fill_portal_settings` — dados públicos dos portais
+
+Preenche telefone, endereço, SEO, redes sociais, GA4 e a chave pública do
+reCAPTCHA com os valores dos `Global.php` do legado. Só mexe em campo vazio ou
+genérico (igual ao nome do portal ou "Imóveis em <cidade>"). Sem `--apply` só
+mostra o que mudaria.
+
+```bash
+python manage.py fill_portal_settings
+python manage.py fill_portal_settings --apply
+python manage.py fill_portal_settings --portal petropolis --apply
+```
+
+A chave do reCAPTCHA só funciona nos domínios cadastrados no Google (os do legado):
+até a virada do DNS, deixe `RECAPTCHA_SECRET_KEY` vazia ou cadastre os domínios de
+homologação na chave.
+
+## `condense_statistics` — totais mensais
+
+Grava por mês fechado e por anunciante visualizações, cliques em telefone e
+WhatsApp e mensagens (`PropertyViewMonthly`), e por anúncio impressões e cliques
+(`AdImpressionMonthly`). Idempotente. Com `--purge-views N`, depois apaga
+`PropertyView` e `AdImpression` anteriores aos N últimos meses (N ≥ 3); o painel do
+anunciante passa a ler esses meses do total mensal. No cron todo dia 1.
+
+```bash
+python manage.py condense_statistics                    # 2 últimos meses fechados
+python manage.py condense_statistics --months 12
+python manage.py condense_statistics --purge-views 13 --dry-run
+```
+
+## `send_monthly_reports` — relatório mensal aos anunciantes
+
+E-mail com imóveis, visualizações, mensagens, telefonemas, WhatsApp, encomendas e
+total de oportunidades do mês, para cada anunciante publicado com "notificar por
+e-mail" (legado: `EstatisticaDispararRelatorio.php`). O mês enviado fica em
+`ScheduledTaskRun` (`relatorio_mensal:AAAA-MM`) e não sai de novo sem `--force`.
+Cerca de 600 anunciantes: confira o limite diário da Brevo e divida com
+`--limit`/`--offset` se precisar (envio parcial não marca o mês).
+
+```bash
+python manage.py send_monthly_reports --dry-run
+python manage.py send_monthly_reports --month 2026-11
+python manage.py send_monthly_reports --advertiser 5 --advertiser 12 --force
+python manage.py send_monthly_reports --limit 250 --offset 0
+```

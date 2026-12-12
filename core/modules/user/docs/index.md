@@ -76,9 +76,15 @@ passa pela permissão de menu.
 
 ## POST /api/v1/users/forgot-password/
 
-Body: `email`. Gera token (`secrets.token_urlsafe`, validade 1h) e envia o
-e-mail. Responde sempre `200` com `data: {"worked": true}`, mesmo para e-mail
-inexistente (anti-enumeração).
+Body: `email`, `site_url` (opcional: site em que o visitante está, ex.:
+`https://petropolisimoveis.com.br`). Gera token (`secrets.token_urlsafe`,
+validade 1h) e envia o e-mail. Responde sempre `200` com
+`data: {"worked": true}`, mesmo para e-mail inexistente (anti-enumeração).
+
+O link do e-mail é `<site>/redefinir-senha?email=…&hash=…`, onde `<site>` é o
+`site_url` se o host for de um portal ativo (domínio ou `extra_domains`; com
+`DEBUG`, também `localhost`), senão o domínio do portal do anunciante, senão
+`URL_FORGOT_PASSWORD`. O e-mail sai com a marca do portal.
 
 ## POST /api/v1/users/change-password-forgot-password/
 

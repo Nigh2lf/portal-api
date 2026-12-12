@@ -40,7 +40,9 @@ Body: `{"old_password", "new_password"}` (o front envia MD5 em maiúsculas; a
 API trata como senha literal).
 
 `data`: `{"ok": true}`. Erros: `400` (`error.old_password` = "Senha atual
-incorreta."). Não envia e-mail (TODO).
+incorreta."). Depois do commit envia ao anunciante o aviso "Sua senha foi
+alterada". A senha do portal legado (`legacy_password_md5`), se ainda existia,
+deixa de valer.
 
 ## GET /api/v1/advertiser/me/plan-usage/
 

@@ -82,12 +82,15 @@ class UserService:
             self._sync_profiles(instance, profiles)
         return instance
 
-    def request_password_reset(self, email):
+    def request_password_reset(self, email, site_url=""):
         """
         Gera o token de reset e envia o e-mail; silencioso se o e-mail não existe
 
         Args:
             email: e-mail informado no formulário
+            site_url: endereço do site em que o visitante está (portal-web). Só é usado se
+                for de um portal cadastrado; senão o link sai do portal do anunciante ou de
+                ``URL_FORGOT_PASSWORD``.
         """
         user = self._active_user(email)
         if user is None:
@@ -98,8 +101,24 @@ class UserService:
         user.forgot_password_expire = timezone.now() + FORGOT_PASSWORD_TTL
         user.save(update_fields=["forgot_password_hash", "forgot_password_expire"])
 
+        reset_page, portal = self._reset_page_for(user, site_url)
         with suppress(Exception):  # noqa: BLE001 - falha de envio não pode vazar para o cliente
-            send_email_forgot_password(user.email, user.name, token)
+            send_email_forgot_password(user.email, user.name, token, reset_page_url=reset_page, portal=portal)
+
+    @staticmethod
+    def _reset_page_for(user, site_url):
+        """Página "redefinir senha" do site certo e o portal para a marca do e-mail."""
+        from core.models import Advertiser
+        from core.services.portal_urls import portal_site_url, trusted_site_url
+
+        advertiser = Advertiser.objects.select_related("portal").filter(user=user).first()
+        own_portal = advertiser.portal if advertiser else None
+        base, portal = trusted_site_url(site_url)
+        if base:
+            return f"{base}/redefinir-senha", portal or own_portal
+        if own_portal:
+            return f"{portal_site_url(own_portal)}/redefinir-senha", own_portal
+        return "", None
 
     def reset_password(self, email, token, new_password):
         """

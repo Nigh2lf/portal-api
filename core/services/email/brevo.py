@@ -30,7 +30,10 @@ class BrevoEmailService(EmailService):
     def build_payload(self, message: EmailMessage) -> dict:
         """Monta o corpo no formato da Brevo."""
         payload: dict = {
-            "sender": {"name": self.sender_name, "email": self.sender_email},
+            "sender": {
+                "name": message.sender_name or self.sender_name,
+                "email": message.sender_email or self.sender_email,
+            },
             "to": [{"email": message.to_email, **({"name": message.to_name} if message.to_name else {})}],
             "subject": message.subject,
             "htmlContent": message.html_content,

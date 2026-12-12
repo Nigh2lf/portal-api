@@ -628,7 +628,10 @@ class Command(BaseCommand):
             advertiser.photo_limit = to_int(r["NoFotos"]) if r["NoFotos"] not in (None, "") else None
             advertiser.featured_limit = to_int(r["Destaques"]) if r["Destaques"] not in (None, "") else None
             advertiser.super_featured_limit = to_int(r["SuperDestaques"]) if r["SuperDestaques"] not in (None, "") else None
-            advertiser.legacy_password_md5 = (r["Senha"] or "")[:32]
+            # A senha antiga só vale até o primeiro login no portal novo (core/backends.py), que a apaga.
+            # Rodar a carga de novo (ex.: a final, na virada) não pode trazê-la de volta.
+            if advertiser.pk is None or advertiser.legacy_password_md5:
+                advertiser.legacy_password_md5 = (r["Senha"] or "")[:32]
 
             if advertiser.user_id is None:
                 user = User.objects.filter(email=email).first()

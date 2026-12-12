@@ -69,10 +69,22 @@ sort_order, is_cover}`, capa primeiro e depois pela ordem. Cache no escopo
 
 Body: `property` (UUID), `name`, `email`, `phone`, `message`,
 `contact_preferences[]` (`WHATSAPP` | `PHONE` | `EMAIL`), `recaptcha_token`
-(opcional; validação server-side pendente).
+(obrigatório só com `RECAPTCHA_SECRET_KEY`; ação `contatar`; reprovado → `400`
+em `error.recaptcha_token`).
 
 Bloqueia (`403`) remetentes em `BlockedSender` (e-mail ou IP). Resposta
-`201` com `data.id`. O envio de e-mail ao anunciante ainda não está ligado.
+`201` com `data.id`. Regra em `service/inquiry_service.py`.
+
+Depois do commit, em thread (legado: `Contactar.php`):
+
+- e-mail ao anunciante (ou ao portal, se o anunciante não tem e-mail real), com
+  cópia ao e-mail do portal e `Reply-To` = visitante; assunto
+  `[Cód - <código>] - <nome> tem interesse no imóvel - <portal>`, foto da capa e
+  link para o imóvel;
+- se a integração do anunciante tem `vista_api_url` e `vista_customer_key`, o
+  lead vai ao CRM Vista (`POST <url>/lead?key=<chave>`, campo `cadastro`);
+  cada chamada fica em `IntegrationLog` (`service = vista_lead`) e o sucesso
+  preenche `forwarded_to_crm_at`.
 
 ## POST .../properties/contact-clicks/
 

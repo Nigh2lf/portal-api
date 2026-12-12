@@ -15,6 +15,12 @@ Body: `email`, `password`.
 Resposta **sem envelope** (view do SimpleJWT); erros passam pelo envelope padrão
 (`401` credenciais inválidas, `429` throttle).
 
+Anunciante migrado do legado: se a senha não confere com o hash do Django, o
+`core.backends.LegacyPasswordBackend` compara o `password` (MD5 em maiúsculas,
+como o front manda) com `Advertiser.legacy_password_md5`. Confere → a senha vira
+o hash normal e o md5 é apagado; só funciona uma vez. Qualquer troca de senha
+(reset, painel, admin) também apaga o md5.
+
 ```json
 {
   "access": "eyJhbGciOiJIUzI1NiIs...",

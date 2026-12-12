@@ -114,7 +114,9 @@ class UserViewSet(BaseModelViewSet):
         serializer = ForgotPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        self._service().request_password_reset(serializer.validated_data["email"])
+        self._service().request_password_reset(
+            serializer.validated_data["email"], serializer.validated_data.get("site_url", "")
+        )
         return envelope_success(data={"worked": True})
 
     # allow-any: confirma a nova senha com hash + expiração do reset; sem login.

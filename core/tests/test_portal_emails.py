@@ -1,0 +1,105 @@
+"""Cada e-mail dos portais renderiza com a marca do portal (sem chamar a Brevo)."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from core.models import (
+    Advertiser,
+    AdvertiserLead,
+    City,
+    ContactMessage,
+    Plan,
+    Portal,
+    PropertyRequest,
+    RejectedProperty,
+    State,
+    User,
+    XmlImportBatch,
+    XmlImportRun,
+)
+from core.services import portal_emails
+from core.services.email.base import EmailService
+
+
+class CapturingService(EmailService):
+    def __init__(self):
+        self.messages = []
+
+    def send(self, message):
+        self.messages.append(message)
+        return True
+
+
+@pytest.fixture
+def outbox(mocker):
+    service = CapturingService()
+    mocker.patch("core.services.services_emails.get_email_service", return_value=service)
+    return service.messages
+
+
+@pytest.fixture
+def advertiser(db):
+    state = State.objects.create(code="RJ", name="Rio de Janeiro")
+    city = City.objects.create(state=state, name="Teresópolis", slug="teresopolis")
+    portal = Portal.objects.create(
+        slug="teresopolis", name="Teresópolis Imóveis", domain="teresopolis.test", main_city=city,
+        email="contato@teresopolis.test", seo_title="t", seo_description="d",
+    )
+    plan = Plan.objects.create(name="Plano Ouro", slug="ouro", property_limit=10, photo_limit=10, monthly_price=Decimal("99"))
+    user = User.objects.create_user(email="imob@x.test", password="X")
+    return Advertiser.objects.create(
+        user=user, portal=portal, plan=plan, type=Advertiser.Type.AGENCY, name="Imob & Cia", slug="imob",
+        email="imob@x.test", is_published=False, receives_property_requests=True, coupon="SERRA10",
+    )
+
+
+def test_todos_os_emails_renderizam(outbox, advertiser):
+    portal = advertiser.portal
+    msg = ContactMessage.objects.create(portal=portal, name="Bia", email="bia@v.test", subject="Oi", message="Linha 1\nLinha 2")
+    req = PropertyRequest.objects.create(
+        portal=portal, name="Caio", email="caio@v.test", purpose="RENT", min_price=Decimal("1500"),
+        max_price=Decimal("3000.50"), is_in_condominium=True, funding="CASH", is_partner_broadcast=True,
+    )
+    lead = AdvertiserLead.objects.create(portal=portal, name="Dora", email="dora@v.test", company="Dora Imóveis")
+
+    assert portal_emails.send_contact_message_email(msg.pk) == 1
+    # Só o portal: o anunciante do teste ainda não está publicado, então não recebe como parceiro.
+    assert portal_emails.send_property_request_emails(req.pk) == 1
+    assert portal_emails.send_advertiser_lead_email(lead.pk) == 1
+    assert portal_emails.send_advertiser_welcome_emails(advertiser.pk) == 2
+    assert portal_emails.send_password_changed_email(advertiser.user_id) == 1
+
+    totals = {"properties": 12, "views": 1234, "inquiries": 3, "phone_clicks": 4, "whatsapp_clicks": 5,
+              "property_requests": 1, "total_leads": 13}
+    assert portal_emails.send_monthly_report_email(advertiser, totals, "Novembro/2026") == 1
+
+    batch = XmlImportBatch.objects.create(origin=XmlImportBatch.Origin.CRON, status=XmlImportBatch.Status.PARTIAL,
+                                          started_at=timezone.now(), error_message="Imob: Falha no download: timed out")
+    run = XmlImportRun.objects.create(advertiser=advertiser, batch=batch, started_at=timezone.now(), finished_at=timezone.now(),
+                                      total_properties=10, valid_properties=9, invalid_properties=1)
+    RejectedProperty.objects.create(advertiser=advertiser, property_reference_code="X1", reason="Foto de capa indisponível")
+    assert portal_emails.send_import_report_email(run, [{"code": "X1", "reason": "Foto de capa indisponível"}]) == 1
+
+    htmls = "\n".join(m.html_content for m in outbox)
+    assert all(m.sender_name == "Teresópolis Imóveis" for m in outbox)
+    assert "Linha 1<br>Linha 2" in htmls
+    assert "R$ 1.500,00 a R$ 3.000,50" in htmls
+    assert "Imob &amp; Cia" in htmls  # escapado
+    assert "1.234" in htmls
+    assert "Foto de capa indisponível" in htmls
+    assert "Teresópolis/RJ" in htmls  # região no e-mail de boas-vindas
+    assert "Aguardando ativação do plano" in htmls
+
+
+def test_resumo_do_lote_so_com_destinatario(outbox, advertiser, settings):
+    batch = XmlImportBatch.objects.create(origin=XmlImportBatch.Origin.CRON, status=XmlImportBatch.Status.SUCCESS, started_at=timezone.now())
+
+    settings.XML_IMPORT_REPORT_EMAIL = ""
+    assert portal_emails.send_import_batch_summary_email(batch, {}) == 0
+    settings.XML_IMPORT_REPORT_EMAIL = "equipe@x.test"
+    assert portal_emails.send_import_batch_summary_email(batch, {"importados": 0}) == 1
+    assert outbox[-1].to_email == "equipe@x.test"

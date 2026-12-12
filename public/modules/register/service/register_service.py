@@ -7,7 +7,12 @@ from rest_framework import serializers
 from core.models import Advertiser, Plan, Portal, User
 from core.modules.auth.serializer import LoginSerializer
 from core.services.advertiser_access import grant_advertiser_access
+from core.services.background_tasks import run_after_commit
+from core.services.portal_emails import send_advertiser_welcome_emails
 from core.services.slug import unique_slug
+from public.services.recaptcha import ensure_human
+
+RECAPTCHA_ACTION = "cadastro"
 
 
 def only_digits(value):
@@ -15,8 +20,9 @@ def only_digits(value):
 
 
 class RegisterService:
-    def __init__(self, portal: Portal):
+    def __init__(self, portal: Portal, ip: str | None = None):
         self.portal = portal
+        self.ip = ip
 
     @transaction.atomic
     def register(self, data):
@@ -29,6 +35,7 @@ class RegisterService:
         Returns:
             (Advertiser, RefreshToken) com as mesmas claims do login
         """
+        ensure_human(data.get("recaptcha_token"), self.ip, RECAPTCHA_ACTION)
         email = User.objects.normalize_email(data["email"].strip().lower())
         if User.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError({"email": ["Já existe uma conta com este e-mail."]})
@@ -66,7 +73,7 @@ class RegisterService:
             receives_property_requests=plan.receives_property_requests,
             created_by=user,
         )
-        # TODO: enviar e-mail de boas-vindas ao anunciante e aviso ao portal via Noclaf.
+        run_after_commit(send_advertiser_welcome_emails, advertiser.pk)
         return advertiser, LoginSerializer.get_token(user)
 
     @staticmethod

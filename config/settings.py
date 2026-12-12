@@ -54,10 +54,6 @@ DEBUG = env_bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"] if DEBUG else [])
 
-# Railway: o healthcheck do deploy (railway.json -> healthcheckPath) chega com
-# Host "healthcheck.railway.app"; sem ele na lista o Django responde 400 e o deploy falha.
-if os.getenv("RAILWAY_ENVIRONMENT") and "healthcheck.railway.app" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append("healthcheck.railway.app")
 
 AUTH_USER_MODEL = "core.User"
 
@@ -177,6 +173,8 @@ SPECTACULAR_SETTINGS = {
 }
 
 MIDDLEWARE = [
+    # Primeiro: troca o IP do servidor do site pelo do visitante (ver core/middleware/visitor_ip.py).
+    "core.middleware.VisitorIpMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "csp.middleware.CSPMiddleware",
@@ -259,8 +257,8 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
     SECURE_REFERRER_POLICY = "same-origin"
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    # O healthcheck do Railway bate direto no container, em HTTP e sem X-Forwarded-Proto;
-    # redirecionar para HTTPS faria o deploy falhar.
+    # Monitor que bata direto no gunicorn, em HTTP e sem X-Forwarded-Proto, não pode
+    # receber redirect para HTTPS no health check.
     SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
 
 
@@ -370,6 +368,33 @@ EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "brevo")
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_API_URL = os.getenv("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email")
 EMAIL_API_TIMEOUT = int(os.getenv("EMAIL_API_TIMEOUT", "10"))
+# True: os e-mails de cada portal saem com o endereço do portal (ex.: contato@petropolisimoveis.com.br)
+# como remetente, como no legado. Exige o domínio de cada portal validado na Brevo (SPF/DKIM).
+# False: remetente EMAIL_SENDER_ADDRESS, com o nome do portal.
+EMAIL_SENDER_USE_PORTAL_ADDRESS = env_bool("EMAIL_SENDER_USE_PORTAL_ADDRESS", default=False)
+# E-mails, CRM e outras tarefas curtas rodam em thread depois do commit (core/services/background_tasks.py).
+BACKGROUND_TASKS_ENABLED = env_bool("BACKGROUND_TASKS_ENABLED", default=True)
+# Base para completar URLs de mídia relativas nos e-mails (só sem S3, em dev).
+SITE_MEDIA_BASE_URL = os.getenv("SITE_MEDIA_BASE_URL", "")
+
+# ---------------------------------------------------------------------------
+# Formulários públicos: reCAPTCHA v3 e IP do visitante
+# ---------------------------------------------------------------------------
+# Segredo do reCAPTCHA v3. Vazio = não valida (dev). Score mínimo igual ao do legado (CaptchaV3.php).
+RECAPTCHA_SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "")
+RECAPTCHA_MIN_SCORE = float(os.getenv("RECAPTCHA_MIN_SCORE", "0.5"))
+RECAPTCHA_TIMEOUT = int(os.getenv("RECAPTCHA_TIMEOUT", "5"))
+# Segredo compartilhado com o portal-web (API_PROXY_SECRET): autoriza o cabeçalho X-Visitor-Ip.
+SITE_PROXY_SECRET = os.getenv("SITE_PROXY_SECRET", "")
+
+# CRM Vista do anunciante (lead do "Fale com o anunciante").
+VISTA_TIMEOUT = int(os.getenv("VISTA_TIMEOUT", "10"))
+
+# Login: senha do portal legado (md5) aceita no primeiro acesso e trocada pelo hash do Django.
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "core.backends.LegacyPasswordBackend",
+]
 
 # ---------------------------------------------------------------------------
 # Cache das respostas públicas (core/services/public_cache.py).
@@ -429,6 +454,11 @@ XML_IMPORT_MAX_MB = int(os.getenv("XML_IMPORT_MAX_MB", "80"))
 # O painel roda a importação em ``manage.py import_xml`` num processo separado, que devolve
 # a memória ao terminar. ``false`` volta a rodar em threads do próprio worker (só para depurar).
 XML_IMPORT_SUBPROCESS = env_bool("XML_IMPORT_SUBPROCESS", default=True)
+# Resumo de cada lote (e cópia dos relatórios aos anunciantes) para a equipe. Vazio = não envia.
+XML_IMPORT_REPORT_EMAIL = os.getenv("XML_IMPORT_REPORT_EMAIL", "")
+# Relatório da carga para cada anunciante com "notificar por e-mail" (legado). Desligado por padrão
+# enquanto o cron do legado ainda manda o mesmo relatório; ligar na virada.
+XML_IMPORT_ADVERTISER_REPORTS = env_bool("XML_IMPORT_ADVERTISER_REPORTS", default=False)
 # Estatísticas do site (SearchLog, PropertyView) gravadas numa thread de fundo (core/services/deferred_writes.py).
 DEFERRED_WRITES_ENABLED = env_bool("DEFERRED_WRITES_ENABLED", default=True)
 SITE_REVALIDATE_URL = os.getenv("SITE_REVALIDATE_URL", "")

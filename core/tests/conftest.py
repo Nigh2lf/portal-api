@@ -14,7 +14,11 @@ def _sem_cache_publico(settings):
     """Cache público, fila de estatísticas e aviso ao site desligados: cada teste vê o banco direto."""
     settings.PUBLIC_CACHE_ENABLED = False
     settings.DEFERRED_WRITES_ENABLED = False
+    settings.BACKGROUND_TASKS_ENABLED = False
     settings.SITE_REVALIDATE_URL = ""
+    settings.BREVO_API_KEY = ""
+    settings.RECAPTCHA_SECRET_KEY = ""
+    settings.SITE_PROXY_SECRET = ""
 
 
 @pytest.fixture

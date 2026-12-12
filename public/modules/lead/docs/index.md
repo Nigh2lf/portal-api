@@ -20,20 +20,30 @@ Formulários do `portal-web`. Toda resposta usa o envelope
 - **Antispam**: depois da validação, o `email` informado e o IP do cliente
   (`X-Forwarded-For` primeiro, senão `REMOTE_ADDR`) são conferidos em
   `BlockedSender` ativo; se algum casar → `403` `"Remetente bloqueado."` e
-  nada é gravado.
+  nada é gravado. Chamadas do servidor do site trazem o IP do visitante em
+  `X-Visitor-Ip`, aceito só com `X-Site-Proxy-Secret` = `SITE_PROXY_SECRET`
+  (`core/middleware/visitor_ip.py`).
 - `ip_address` é gravado em `ContactMessage` e `PropertyRequest`
   (`AdvertiserLead` não tem o campo).
-- `recaptcha_token` é aceito e **ignorado** por enquanto (validação server-side
-  pendente).
-- O envio de e-mail (Noclaf) ainda não está ligado — há `# TODO` no
-  `LeadService`.
+- **reCAPTCHA v3** (`public/services/recaptcha.py`): com `RECAPTCHA_SECRET_KEY`
+  configurada, `recaptcha_token` é obrigatório e precisa de score ≥
+  `RECAPTCHA_MIN_SCORE` (0,5) e da ação do formulário (`contato`, `encomenda`,
+  `anunciar`); senão `400` em `error.recaptcha_token`. Sem a variável, não
+  valida. Se o Google não responder, o envio passa (fica no log).
+- **E-mails** (`core/services/portal_emails.py`, em thread depois do commit):
+  - contato: ao e-mail do portal, `Reply-To` = visitante, assunto
+    `[Contato Site] - <assunto>`;
+  - encomenda: ao portal; com `is_partner_broadcast`, também um e-mail para cada
+    anunciante publicado com `receives_property_requests` do portal ou dos
+    portais combinados, `Reply-To` = visitante;
+  - quero anunciar: ao portal, `Reply-To` = interessado.
 - Sucesso: `201` com `data = {id}` (UUID do registro criado).
 
 ## POST .../contact-messages/
 
 Body: `name` (obrig., ≤100), `email` (obrig., ≤120), `phone` (≤30, opcional),
 `subject` (≤100, opcional), `message` (obrig., ≤4000), `recaptcha_token`
-(opcional).
+(obrigatório só com `RECAPTCHA_SECRET_KEY`).
 
 ## POST .../property-requests/
 
@@ -54,11 +64,12 @@ Body:
 | `funding` | `FINANCING` \| `CASH` \| `FGTS` \| `EXCHANGE` \| `""` | não | padrão `""` |
 | `message` | string ≤4000 | não | |
 | `is_partner_broadcast` | bool | não | padrão `false`; marca a encomenda para repasse aos parceiros |
-| `recaptcha_token` | string | não | ignorado |
+| `recaptcha_token` | string | com `RECAPTCHA_SECRET_KEY` | ação `encomenda` |
 
 `advertiser` fica sempre `null` (encomenda ao portal, não a um anunciante).
 
 ## POST .../advertiser-leads/
 
 Body: `name` (obrig., ≤100), `email` (obrig., ≤120), `phone` (≤30, opcional),
-`company` (≤120, opcional), `message` (≤4000, opcional).
+`company` (≤120, opcional), `message` (≤4000, opcional), `recaptcha_token`
+(obrigatório só com `RECAPTCHA_SECRET_KEY`; ação `anunciar`).

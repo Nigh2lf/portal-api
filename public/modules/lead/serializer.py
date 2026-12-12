@@ -41,3 +41,4 @@ class PublicAdvertiserLeadSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
     company = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     message = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
+    recaptcha_token = serializers.CharField(required=False, allow_blank=True)

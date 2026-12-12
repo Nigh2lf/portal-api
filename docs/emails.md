@@ -27,6 +27,28 @@ send_template_email(
 )
 ```
 
+## E-mails dos portais
+
+`core/services/portal_emails.py` tem uma função por fluxo do legado. Todas usam a
+marca do portal (nome, logo, cor e e-mail de atendimento) e o nome do portal como
+remetente; com `EMAIL_SENDER_USE_PORTAL_ADDRESS=true`, o endereço também é o do
+portal (exige os domínios validados na Brevo). Os services chamam por
+`core.services.background_tasks.run_after_commit`: o visitante não espera o provedor.
+
+| Função | Destino | Legado |
+|---|---|---|
+| `send_contact_message_email` | portal, `Reply-To` visitante | `Contato.php` |
+| `send_property_request_emails` | portal; na versão parceiro, cada anunciante que recebe encomendas | `ImovelEncomenda*.php` |
+| `send_advertiser_lead_email` | portal | `landing2/index.php` |
+| `send_property_inquiry_email` | anunciante, cópia ao portal | `Contactar.php` |
+| `send_advertiser_welcome_emails` | anunciante + aviso ao portal | `Cadastro.php` |
+| `send_password_changed_email` | anunciante | (novo) |
+| `send_monthly_report_email` | anunciante | `EstatisticaDispararRelatorio.php` |
+| `send_import_report_email` / `send_import_batch_summary_email` | anunciante / equipe | `Relatorio-Carga-Diaria.html` |
+
+Templates: `notification.html` (genérico: linhas de dados, mensagem, botão),
+`advertiser_welcome.html`, `monthly_report.html`, `import_report.html`.
+
 ## Configuração
 
 | Variável | Descrição |

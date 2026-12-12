@@ -10,6 +10,14 @@ MAILTO=""
 # not cut at 20 minutes. Must fire between 00:00 and the window end in Brasília time, or nothing is imported.
 # The server clock is UTC: 03:00 here is 00:00 in Brasília.
 0 3 * * * ubuntu cd /home/portal-api && venv/bin/python manage.py import_xml --window --origin cron 2>&1 | logger -t portal-cron
+# Daily cleanup of LogRequest, LogModelChange and SearchLog past their retention (04:30 Brasília).
+30 7 * * * ubuntu cd /home/portal-api && venv/bin/python manage.py purge_logs 2>&1 | logger -t portal-cron
+# Monthly totals of the statistics, 1st of the month at 05:00 Brasília. To also delete old property
+# views (the legacy kept 2 months), add: --purge-views 13
+0 8 1 * * ubuntu cd /home/portal-api && venv/bin/python manage.py condense_statistics 2>&1 | logger -t portal-cron
+# Monthly report e-mail to the advertisers (legacy: EstatisticaDispararRelatorio.php), 2nd at 09:00 Brasília.
+# Off until decided: about 600 e-mails at once; check the daily limit of the Brevo plan first.
+# 0 12 2 * * ubuntu cd /home/portal-api && venv/bin/python manage.py send_monthly_reports 2>&1 | logger -t portal-cron
 # Legacy PHP jobs (external URLs).
 0 1 * * * ubuntu bash /home/portal-api/scripts/cron/call-url.sh salvar-todos-xml 'https://petropolisimoveis.com/xml/salvartodosxml.php?ModoTeste=1' 1200
 0 2 * * * ubuntu bash /home/portal-api/scripts/cron/call-url.sh salvar-todos-xml-local 'https://petropolisimoveis.com/xml/salvartodosxmllocal.php?ModoTeste=1' 1200

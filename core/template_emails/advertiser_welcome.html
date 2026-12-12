@@ -1,0 +1,40 @@
+{% extends "_base.html" %}
+{% comment %}Boas-vindas ao anunciante que se cadastrou pelo site (texto do Email-Boas-Vindas.html do legado).{% endcomment %}
+
+{% block content %}
+  <h1 class="h1 text-strong" style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#0f172a;font-weight:700;">Bem-vindo(a) ao {{ brand_name }}!</h1>
+
+  <p class="text-body" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1f2937;">
+    {% if name %}Olá <strong>{{ name }}</strong>,{% else %}Olá,{% endif %} seu cadastro foi criado.
+  </p>
+
+  <p class="text-body" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1f2937;">
+    O {{ brand_name }} é um portal de imóveis focado em {{ region }}. Aqui você anuncia seus imóveis
+    para quem procura comprar ou alugar na região.
+  </p>
+
+  {% if pending_activation %}
+    <p class="text-body" style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1f2937;">
+      Você escolheu o <strong>{{ plan_name }}</strong>. Seus anúncios aparecem no portal assim que o plano
+      for ativado pela nossa equipe, que vai entrar em contato.
+    </p>
+  {% endif %}
+
+  {% if panel_url %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 24px;">
+      <tr>
+        <td align="center">
+          <a href="{{ panel_url }}" class="btn-link"
+             style="background:{{ primary_color }};border-radius:8px;color:#ffffff;display:inline-block;font-size:15px;font-weight:600;line-height:46px;text-align:center;text-decoration:none;padding:0 28px;">
+            Acessar meu painel
+          </a>
+        </td>
+      </tr>
+    </table>
+  {% endif %}
+
+  <p class="text-muted" style="margin:24px 0 0;font-size:13px;color:#64748b;line-height:1.6;">
+    Bons negócios,<br>
+    Equipe {{ brand_name }}
+  </p>
+{% endblock %}

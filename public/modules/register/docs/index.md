@@ -50,8 +50,13 @@ cadastro inteiro.
 5. `is_published`: `true` quando `plan.monthly_price` é `null` ou `0`
    (grátis / sob consulta); planos pagos ficam **despublicados** até ativação
    manual pelo painel.
-6. E-mails de boas-vindas/aviso ao portal ainda não são enviados (`# TODO` no
-   `RegisterService`).
+6. Depois do commit, em thread: e-mail de boas-vindas ao anunciante (com o aviso
+   de ativação quando o plano é pago) e aviso de novo cadastro ao e-mail do portal
+   (legado: `Cadastro.php`).
+
+`recaptcha_token` (opcional no body) é obrigatório com `RECAPTCHA_SECRET_KEY`
+configurada (ação `cadastro`); reprovado → `400` em `error.recaptcha_token`,
+antes de qualquer gravação.
 
 ## Resposta `201`
 

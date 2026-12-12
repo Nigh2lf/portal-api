@@ -78,6 +78,8 @@ class UserDetailSerializer(serializers.ModelSerializer):
 
 class ForgotPasswordSerializer(serializers.Serializer):
     email = serializers.EmailField()
+    # Site do portal em que o visitante está (ex.: https://petropolisimoveis.com.br); validado no service.
+    site_url = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 
 
 class ChangePasswordForgotSerializer(serializers.Serializer):

@@ -133,6 +133,9 @@ Jobs ativos (horário do relógio do servidor, ver `timedatectl`):
 | Hora | Nome | O que chama |
 |---|---|---|
 | 03:00 (00:00 de Brasília; o servidor está em UTC) | importação XML da API | `python manage.py import_xml --window --origin cron` (roda até `XML_IMPORT_WINDOW_END`, sem corte de 20 minutos; saída em `journalctl -t portal-cron`) |
+| 07:30 (04:30 de Brasília) | limpeza de logs | `python manage.py purge_logs` |
+| dia 1, 08:00 (05:00 de Brasília) | totais mensais | `python manage.py condense_statistics` (para apagar visualizações antigas, `--purge-views 13`) |
+| dia 2, 12:00 (comentado) | relatório mensal | `python manage.py send_monthly_reports` (cerca de 600 e-mails; confira o limite diário do plano da Brevo antes de ligar) |
 | 01:00 | `salvar-todos-xml` | `https://petropolisimoveis.com/xml/salvartodosxml.php?ModoTeste=1` |
 | 02:00 | `salvar-todos-xml-local` | `https://petropolisimoveis.com/xml/salvartodosxmllocal.php?ModoTeste=1` |
 | 03:00 | `importar-xml` | `https://petropolisimoveis.com/xml/importarxml.php?t=123` |
@@ -148,10 +151,8 @@ journalctl -u cron --since today               # o cron disparou?
 bash scripts/cron/call-url.sh teste 'https://…' 60   # rodar um job à mão (como ubuntu)
 ```
 
-Os comandos Django que antes eram jobs **não** estão agendados; rode à mão ou inclua
-uma linha no `portal-api.cron` (sempre como `ubuntu`, nunca root):
-
-- `python manage.py purge_logs`: apaga `LogRequest`, `LogModelChange` e `SearchLog` antigos.
+Outros comandos rodam à mão (sempre como `ubuntu`, nunca root); a lista completa
+está em [management-commands.md](management-commands.md).
 
 ## Comandos no deploy
 
@@ -161,20 +162,24 @@ python manage.py collectstatic --noinput
 python manage.py seedpermissions   # opcional, idempotente
 ```
 
-## Railway
+## Formulários públicos
 
-Configuração em `railway.json` (tem precedência sobre a interface):
+```bash
+# Mesmo valor de API_PROXY_SECRET no portal-web: a API passa a ver o IP do visitante
+# nas chamadas do site. Sem ele, o throttle de login (15/min) e de "esqueci minha
+# senha" (5/hora) vale para o site inteiro, porque toda chamada sai do servidor do Next.
+SITE_PROXY_SECRET=<valor aleatório longo>
+# Segredo do reCAPTCHA v3. Preencha só quando o site estiver nos domínios cadastrados
+# na chave do Google, senão todo envio de formulário é recusado.
+RECAPTCHA_SECRET_KEY=
+# Cópia dos relatórios da importação e resumo de cada lote para a equipe
+XML_IMPORT_REPORT_EMAIL=
+# Relatório da carga XML aos anunciantes: ligar na virada (o legado ainda envia)
+XML_IMPORT_ADVERTISER_REPORTS=false
+```
 
-- **`preDeployCommand`**: `migrate` e `collectstatic` rodam antes do container
-  novo receber tráfego. O `collectstatic` envia os estáticos para o S3 e leva
-  mais de um minuto; no `startCommand` ele atrasava o gunicorn e gerava 502
-  a cada deploy.
-- **`startCommand`**: só o gunicorn.
-- **`healthcheckPath`**: `/api/v1/health/`. O Railway só troca o tráfego quando
-  o container novo responder 200; o antigo continua no ar até lá. O request
-  chega com `Host: healthcheck.railway.app`, incluído no `ALLOWED_HOSTS`
-  automaticamente quando `RAILWAY_ENVIRONMENT` existe, e isento do redirect
-  para HTTPS (`SECURE_REDIRECT_EXEMPT`).
+A Railway não é mais usada (produção no EC2 desde 2026-11-05); o `railway.json` saiu
+do repositório.
 
 ## Servidor
 

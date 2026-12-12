@@ -9,13 +9,27 @@ from core.models import (
     PropertyRequest,
     PropertyType,
 )
+from core.services.background_tasks import run_after_commit
+from core.services.portal_emails import (
+    send_advertiser_lead_email,
+    send_contact_message_email,
+    send_property_request_emails,
+)
+from public.services.recaptcha import ensure_human
 from public.services.sender import client_ip, ensure_sender_allowed
+
+# Ações do grecaptcha.execute() de cada formulário do portal-web.
+RECAPTCHA_ACTIONS = {"contact": "contato", "property_request": "encomenda", "advertiser_lead": "anunciar"}
 
 
 class LeadService:
     def __init__(self, portal: Portal, request):
         self.portal = portal
         self.ip = client_ip(request)
+
+    def _check_sender(self, data, form):
+        ensure_sender_allowed(data["email"], self.ip)
+        ensure_human(data.get("recaptcha_token"), self.ip, RECAPTCHA_ACTIONS[form])
 
     def create_contact_message(self, data):
         """
@@ -27,7 +41,7 @@ class LeadService:
         Returns:
             ContactMessage
         """
-        ensure_sender_allowed(data["email"], self.ip)
+        self._check_sender(data, "contact")
         message = ContactMessage.objects.create(
             portal=self.portal,
             name=data["name"],
@@ -37,7 +51,7 @@ class LeadService:
             message=data["message"],
             ip_address=self.ip,
         )
-        # TODO: enviar e-mail ao portal via Noclaf (core/services/services_emails.py).
+        run_after_commit(send_contact_message_email, message.pk)
         return message
 
     def create_property_request(self, data):
@@ -50,7 +64,7 @@ class LeadService:
         Returns:
             PropertyRequest
         """
-        ensure_sender_allowed(data["email"], self.ip)
+        self._check_sender(data, "property_request")
         request = PropertyRequest.objects.create(
             portal=self.portal,
             advertiser=None,
@@ -69,7 +83,7 @@ class LeadService:
             is_partner_broadcast=data.get("is_partner_broadcast", False),
             ip_address=self.ip,
         )
-        # TODO: enviar e-mail ao portal e, se `is_partner_broadcast`, aos anunciantes com `receives_property_requests` (Noclaf).
+        run_after_commit(send_property_request_emails, request.pk)
         return request
 
     def create_advertiser_lead(self, data):
@@ -82,7 +96,7 @@ class LeadService:
         Returns:
             AdvertiserLead
         """
-        ensure_sender_allowed(data["email"], self.ip)
+        self._check_sender(data, "advertiser_lead")
         lead = AdvertiserLead.objects.create(
             portal=self.portal,
             name=data["name"],
@@ -91,7 +105,7 @@ class LeadService:
             company=data.get("company", ""),
             message=data.get("message", ""),
         )
-        # TODO: enviar e-mail comercial ao portal via Noclaf.
+        run_after_commit(send_advertiser_lead_email, lead.pk)
         return lead
 
     @staticmethod

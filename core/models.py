@@ -214,6 +214,11 @@ class User(AbstractBaseUser):
         if self.email:
             self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
+        if getattr(self, "_password_changed", False):
+            self._password_changed = False
+            # Senha nova (reset, painel, admin ou o próprio login legado): a senha do portal
+            # antigo deixa de valer (ver core/backends.py).
+            Advertiser.objects.filter(user=self).exclude(legacy_password_md5="").update(legacy_password_md5="")
 
     def set_password(self, raw_password):
         # Sempre que a senha for trocada (admin, fluxo logado, reset, etc.)
@@ -221,6 +226,7 @@ class User(AbstractBaseUser):
         super().set_password(raw_password)
         self.forgot_password_hash = None
         self.forgot_password_expire = None
+        self._password_changed = True
 
     # ----------------- Verificação de e-mail -----------------
     def generate_email_verification_code(self) -> str:

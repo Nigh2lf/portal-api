@@ -22,8 +22,17 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def build_forgot_password_link(email: str, token: str) -> str:
-    base = getattr(settings, "URL_FORGOT_PASSWORD", None)
+def build_forgot_password_link(email: str, token: str, base: str = "") -> str:
+    """
+    Link do e-mail de reset de senha
+
+    Args:
+        email: e-mail do usuário
+        token: hash de reset
+        base: página de redefinição no site do portal (ex.: ``https://host/redefinir-senha``);
+            vazio = ``URL_FORGOT_PASSWORD``
+    """
+    base = base or getattr(settings, "URL_FORGOT_PASSWORD", None)
     if not base:
         raise ImproperlyConfigured("URL_FORGOT_PASSWORD não configurada no ambiente.")
     sep = "&" if "?" in base else "?"
@@ -66,7 +75,19 @@ def _email_context(extra: dict | None = None) -> dict:
     return ctx
 
 
-def send_template_email(*, to_email: str, to_name: str | None, subject: str, template: str, context: dict | None = None, reply_to: str = "", tags: list[str] | None = None) -> bool:
+def send_template_email(
+    *,
+    to_email: str,
+    to_name: str | None,
+    subject: str,
+    template: str,
+    context: dict | None = None,
+    reply_to: str = "",
+    tags: list[str] | None = None,
+    cc: list[str] | None = None,
+    sender_name: str = "",
+    sender_email: str = "",
+) -> bool:
     """
     Renderiza um template de ``core/template_emails`` e envia pelo serviço configurado
 
@@ -78,27 +99,54 @@ def send_template_email(*, to_email: str, to_name: str | None, subject: str, tem
         context: variáveis extras do template
         reply_to: e-mail de resposta (ex.: o visitante que mandou a mensagem)
         tags: etiquetas para o painel do provedor
+        cc: cópias (ex.: o e-mail do portal no lead do anunciante)
+        sender_name: nome do remetente; vazio = ``EMAIL_SENDER_NAME``
+        sender_email: e-mail do remetente; vazio = ``EMAIL_SENDER_ADDRESS``
 
     Returns:
         True se o provedor aceitou o envio; nunca levanta
     """
+    if not to_email:
+        return False
     html = render_to_string(template, _email_context(context))
-    return get_email_service().send_html(to_email=to_email, to_name=to_name or "", subject=subject, html_content=html, reply_to=reply_to, tags=tags)
+    return get_email_service().send_html(
+        to_email=to_email,
+        to_name=to_name or "",
+        subject=subject,
+        html_content=html,
+        reply_to=reply_to,
+        tags=tags,
+        cc=cc,
+        sender_name=sender_name,
+        sender_email=sender_email,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Funções públicas (uma por template)
 # ---------------------------------------------------------------------------
-def send_email_forgot_password(email: str, name: str | None, token: str) -> bool:
-    """Envia o e-mail de reset de senha. Recebe o token, monta a URL aqui."""
-    link = build_forgot_password_link(email, token)
+def send_email_forgot_password(email: str, name: str | None, token: str, reset_page_url: str = "", portal=None) -> bool:
+    """
+    Envia o e-mail de reset de senha. Recebe o token, monta a URL aqui
+
+    Args:
+        email: destinatário
+        name: nome do usuário
+        token: hash de reset
+        reset_page_url: página de redefinição do site do portal; vazio = ``URL_FORGOT_PASSWORD``
+        portal: portal do anunciante, para marca e remetente do e-mail
+    """
+    from core.services.portal_emails import portal_email_context, portal_sender
+
+    link = build_forgot_password_link(email, token, reset_page_url)
     return send_template_email(
         to_email=email,
         to_name=name,
         subject="Redefinir senha",
         template="forgot_password.html",
-        context={"name": name or "", "link": link},
+        context={**(portal_email_context(portal) if portal else {}), "name": name or "", "link": link},
         tags=["forgot_password"],
+        **(portal_sender(portal) if portal else {}),
     )
 
 

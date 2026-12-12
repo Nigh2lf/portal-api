@@ -17,6 +17,9 @@ class EmailMessage:
     reply_to: str = ""
     cc: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    # Remetente desta mensagem; vazio = o padrão do serviço (EMAIL_SENDER_*).
+    sender_name: str = ""
+    sender_email: str = ""
 
 
 class EmailService(ABC):
@@ -34,8 +37,32 @@ class EmailService(ABC):
             True se o provedor aceitou o envio
         """
 
-    def send_html(self, *, to_email: str, subject: str, html_content: str, to_name: str = "", reply_to: str = "", tags: list[str] | None = None) -> bool:
-        return self.send(EmailMessage(to_email=to_email, to_name=to_name, subject=subject, html_content=html_content, reply_to=reply_to, tags=tags or []))
+    def send_html(
+        self,
+        *,
+        to_email: str,
+        subject: str,
+        html_content: str,
+        to_name: str = "",
+        reply_to: str = "",
+        tags: list[str] | None = None,
+        cc: list[str] | None = None,
+        sender_name: str = "",
+        sender_email: str = "",
+    ) -> bool:
+        return self.send(
+            EmailMessage(
+                to_email=to_email,
+                to_name=to_name,
+                subject=subject,
+                html_content=html_content,
+                reply_to=reply_to,
+                tags=tags or [],
+                cc=[c for c in (cc or []) if c and c.lower() != to_email.lower()],
+                sender_name=sender_name,
+                sender_email=sender_email,
+            )
+        )
 
 
 class NullEmailService(EmailService):

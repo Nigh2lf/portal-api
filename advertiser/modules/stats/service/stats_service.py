@@ -11,6 +11,7 @@ from core.models import (
     PropertyInquiry,
     PropertyRequest,
     PropertyView,
+    PropertyViewMonthly,
 )
 
 STATS_TZ = ZoneInfo("America/Sao_Paulo")
@@ -40,6 +41,12 @@ class AdvertiserStatsService:
         """
         ranges = self._month_ranges(months)
         views = self._count_by_range(self._views(), ranges)
+        # Meses cujas visualizações já foram condensadas e apagadas (condense_statistics --purge-views).
+        purged = self._purged_months([start.strftime("%Y-%m") for start, _end in ranges])
+        views = [
+            purged.get(start.strftime("%Y-%m"), views[index])
+            for index, (start, _end) in enumerate(ranges)
+        ]
         phone = self._count_by_range(self._clicks(ContactChannel.PHONE), ranges)
         whatsapp = self._count_by_range(self._clicks(ContactChannel.WHATSAPP), ranges)
         inquiries = self._count_by_range(self._inquiries(), ranges)
@@ -59,13 +66,14 @@ class AdvertiserStatsService:
             for index, (start, _end) in enumerate(ranges)
         ]
 
-    def period(self, start_date, end_date):
+    def period(self, start_date, end_date, include_properties=True):
         """
         Totais do período (datas inclusivas, America/Sao_Paulo) e ranking por imóvel
 
         Args:
             start_date: primeiro dia
             end_date: último dia
+            include_properties: ``False`` pula o ranking por imóvel (relatório mensal)
 
         Returns:
             {start, end, properties, views, phone_clicks, whatsapp_clicks, inquiries,
@@ -85,19 +93,43 @@ class AdvertiserStatsService:
         )
         inquiries = inquiries_qs.count()
         requests = self._requests().filter(in_range).count()
+        # Meses do período cujas visualizações já foram apagadas entram pelo total mensal
+        # (mês inteiro, mesmo que o período pegue só parte dele).
+        months = []
+        cursor = start_date.replace(day=1)
+        while cursor <= end_date:
+            months.append(cursor.strftime("%Y-%m"))
+            cursor = _next_month(cursor)
+        views = views_qs.count() + sum(self._purged_months(months).values())
 
         return {
             "start": start_date.isoformat(),
             "end": end_date.isoformat(),
             "properties": self._active_properties().count(),
-            "views": views_qs.count(),
+            "views": views,
             "phone_clicks": clicks["phone"],
             "whatsapp_clicks": clicks["whatsapp"],
             "inquiries": inquiries,
             "property_requests": requests,
             "total_leads": inquiries + clicks["phone"] + clicks["whatsapp"] + requests,
-            "by_property": self._by_property(views_qs, clicks_qs, inquiries_qs),
+            "by_property": self._by_property(views_qs, clicks_qs, inquiries_qs) if include_properties else [],
         }
+
+    def _purged_months(self, year_months):
+        """
+        {AAAA-MM: total_views} dos meses pedidos que só existem condensados
+
+        O ``condense_statistics --purge-views`` apaga meses inteiros, do mais antigo para o
+        mais novo; então todo mês anterior ao da visualização mais antiga ainda guardada
+        está apagado, e o total dele vem de ``PropertyViewMonthly``.
+        """
+        oldest = self._views().order_by("created_at").values_list("created_at", flat=True).first()
+        oldest_month = oldest.astimezone(STATS_TZ).strftime("%Y-%m") if oldest else None
+        candidates = [ym for ym in year_months if oldest_month is None or ym < oldest_month]
+        if not candidates:
+            return {}
+        rows = PropertyViewMonthly.objects.filter(advertiser=self.advertiser, year_month__in=candidates)
+        return dict(rows.values_list("year_month", "total_views"))
 
     def _by_property(self, views_qs, clicks_qs, inquiries_qs):
         """Agrupa os eventos por imóvel (id ou, para imóveis apagados, o código) e ordena por visualizações."""

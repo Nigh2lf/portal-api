@@ -82,4 +82,18 @@ ao modelo de threads (só para depurar). O log de cada anunciante no lote traz
 - **Comando:** `python manage.py import_xml --advertiser <Id_Cliente|UUID> [--simulate] [--no-download]`,
   `--all`, `--window [--origin cron]` ou `--batch <uuid>`.
 
-Sem e-mail de relatório por enquanto.
+E-mails (`xml_import/services/reports.py`):
+
+- **Resumo do lote** do cron ou do comando `--window` para `XML_IMPORT_REPORT_EMAIL`
+  (vazio = não envia): totais e a lista de anunciantes com falha.
+- **Relatório da carga** para o anunciante com "notificar por e-mail", como o legado
+  (`Relatorio-Carga-Diaria.html`): imóveis no XML, válidos, inválidos e os códigos que
+  ficaram de fora com o motivo. Só em lote do cron e só com
+  `XML_IMPORT_ADVERTISER_REPORTS=true`; desligado enquanto o cron do legado ainda manda
+  o mesmo relatório. Cópia para `XML_IMPORT_REPORT_EMAIL`. Marca `report_email_sent`.
+
+Feeds que falhavam em 2026-12-09 (27 de 69, sempre os mesmos): 9 timeouts, todos no host
+`iwrobust.com`, que também não conecta fora do EC2; 17 com 404/400 do provedor (URL
+vencida na Value Gaia, imobibrasil, goiconnect e Union); a Iga Imóveis (Vista) responde
+vazio. Não é problema do leitor: o anunciante precisa mandar a URL nova, ou a
+integração deve ser desativada no admin.
