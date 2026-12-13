@@ -17,6 +17,7 @@ from public.modules.plan.view import PublicAdPlacementViewSet, PublicPlanViewSet
 from public.modules.portal.view import PublicPortalViewSet
 from public.modules.property.view import PublicPropertyViewSet
 from public.modules.register.view import PublicRegisterViewSet
+from public.modules.webhook.view import BrevoWebhookViewSet
 
 PORTAL = r"portals/(?P<portal_slug>[a-z0-9-]+)"
 
@@ -32,5 +33,6 @@ router.register(rf"{PORTAL}/contact-messages", PublicContactMessageViewSet, base
 router.register(rf"{PORTAL}/property-requests", PublicPropertyRequestViewSet, basename="public-property-request")
 router.register(rf"{PORTAL}/advertiser-leads", PublicAdvertiserLeadViewSet, basename="public-advertiser-lead")
 router.register(rf"{PORTAL}/register", PublicRegisterViewSet, basename="public-register")
+router.register(r"webhooks/brevo", BrevoWebhookViewSet, basename="public-webhook-brevo")
 
 urlpatterns = router.urls

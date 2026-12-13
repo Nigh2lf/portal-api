@@ -9,14 +9,14 @@ from core.models import (
     PropertyRequest,
     PropertyType,
 )
-from core.services.background_tasks import run_after_commit
+from core.services.dispatch_log import dispatch_after_commit
 from core.services.portal_emails import (
     send_advertiser_lead_email,
     send_contact_message_email,
     send_property_request_emails,
 )
-from public.services.recaptcha import ensure_human
-from public.services.sender import client_ip, ensure_sender_allowed
+from public.services.sender import request_origin
+from public.services.submission import guard_submission
 
 # Ações do grecaptcha.execute() de cada formulário do portal-web.
 RECAPTCHA_ACTIONS = {"contact": "contato", "property_request": "encomenda", "advertiser_lead": "anunciar"}
@@ -25,11 +25,14 @@ RECAPTCHA_ACTIONS = {"contact": "contato", "property_request": "encomenda", "adv
 class LeadService:
     def __init__(self, portal: Portal, request):
         self.portal = portal
-        self.ip = client_ip(request)
+        self.origin = request_origin(request)
 
-    def _check_sender(self, data, form):
-        ensure_sender_allowed(data["email"], self.ip)
-        ensure_human(data.get("recaptcha_token"), self.ip, RECAPTCHA_ACTIONS[form])
+    def _audit_fields(self, data, form):
+        """Barra o envio indevido e devolve os campos de origem e do reCAPTCHA para gravar no lead."""
+        verdict = guard_submission(
+            portal=self.portal, form=form, data=data, origin=self.origin, recaptcha_action=RECAPTCHA_ACTIONS[form]
+        )
+        return {**self.origin, "recaptcha_status": verdict.status, "recaptcha_score": verdict.score}
 
     def create_contact_message(self, data):
         """
@@ -41,7 +44,7 @@ class LeadService:
         Returns:
             ContactMessage
         """
-        self._check_sender(data, "contact")
+        audit = self._audit_fields(data, "contact")
         message = ContactMessage.objects.create(
             portal=self.portal,
             name=data["name"],
@@ -49,9 +52,9 @@ class LeadService:
             phone=data.get("phone", ""),
             subject=data.get("subject", ""),
             message=data["message"],
-            ip_address=self.ip,
+            **audit,
         )
-        run_after_commit(send_contact_message_email, message.pk)
+        dispatch_after_commit(send_contact_message_email, message.pk)
         return message
 
     def create_property_request(self, data):
@@ -64,7 +67,7 @@ class LeadService:
         Returns:
             PropertyRequest
         """
-        self._check_sender(data, "property_request")
+        audit = self._audit_fields(data, "property_request")
         request = PropertyRequest.objects.create(
             portal=self.portal,
             advertiser=None,
@@ -81,9 +84,9 @@ class LeadService:
             funding=data.get("funding", ""),
             message=data.get("message", ""),
             is_partner_broadcast=data.get("is_partner_broadcast", False),
-            ip_address=self.ip,
+            **audit,
         )
-        run_after_commit(send_property_request_emails, request.pk)
+        dispatch_after_commit(send_property_request_emails, request.pk)
         return request
 
     def create_advertiser_lead(self, data):
@@ -96,7 +99,7 @@ class LeadService:
         Returns:
             AdvertiserLead
         """
-        self._check_sender(data, "advertiser_lead")
+        audit = self._audit_fields(data, "advertiser_lead")
         lead = AdvertiserLead.objects.create(
             portal=self.portal,
             name=data["name"],
@@ -104,8 +107,9 @@ class LeadService:
             phone=data.get("phone", ""),
             company=data.get("company", ""),
             message=data.get("message", ""),
+            **audit,
         )
-        run_after_commit(send_advertiser_lead_email, lead.pk)
+        dispatch_after_commit(send_advertiser_lead_email, lead.pk)
         return lead
 
     @staticmethod

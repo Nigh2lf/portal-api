@@ -3,7 +3,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from core.models import Property, User
-from core.services.background_tasks import run_after_commit
+from core.services.dispatch_log import dispatch_after_commit
 from core.services.portal_emails import send_password_changed_email
 
 USER_SYNCED_FIELDS = ("name", "email")
@@ -52,7 +52,7 @@ class MeService:
             raise serializers.ValidationError({"old_password": [_("Senha atual incorreta.")]})
         self.user.set_password(new_password)
         self.user.save(update_fields=["password", "forgot_password_hash", "forgot_password_expire", "updated_at"])
-        run_after_commit(send_password_changed_email, self.user.pk)
+        dispatch_after_commit(send_password_changed_email, self.user.pk)
 
     def plan_usage(self):
         """

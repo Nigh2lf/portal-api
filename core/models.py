@@ -77,6 +77,7 @@ __all__ = [
     "PropertyRequest",
     "AdvertiserLead",
     "BlockedSender",
+    "RejectedSubmission",
     "AdPlacement",
     "Ad",
     "AdImpression",
@@ -92,6 +93,7 @@ __all__ = [
     "RejectedProperty",
     "ScheduledTaskRun",
     "IntegrationLog",
+    "Dispatch",
     "Tip",
     "BlogPost",
 ]
@@ -947,7 +949,23 @@ class PropertyFee(LegacyIdMixin, UnindexedAuditMixin, AbstractModel):
 # =============================================================================
 
 
-class PropertyInquiry(LegacyIdMixin, AbstractModel):
+class RecaptchaStatus(models.TextChoices):
+    APPROVED = "APPROVED", "Aprovado"
+    UNVERIFIED = "UNVERIFIED", "Google não respondeu"
+    DISABLED = "DISABLED", "Validação desligada"
+
+
+class SubmissionAuditMixin(models.Model):
+    """Resultado do reCAPTCHA no envio do formulário. Vazio nos registros anteriores a 2026-12."""
+
+    recaptcha_status = models.CharField(max_length=12, choices=RecaptchaStatus.choices, blank=True, default="")
+    recaptcha_score = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class PropertyInquiry(LegacyIdMixin, SubmissionAuditMixin, SoftDeleteMixin, AbstractModel):
     """Legado: ``mensagem``. Lead de um visitante sobre um imóvel ("Fale com o anunciante")."""
 
     advertiser = models.ForeignKey("core.Advertiser", on_delete=models.CASCADE, related_name="inquiries")
@@ -973,7 +991,7 @@ class PropertyInquiry(LegacyIdMixin, AbstractModel):
         return f"{self.name} -> {self.property_reference_code}"
 
 
-class ContactMessage(LegacyIdMixin, AbstractModel):
+class ContactMessage(LegacyIdMixin, SubmissionAuditMixin, SoftDeleteMixin, AbstractModel):
     """Legado: ``Contato`` (só a parte "fale conosco"; a encomenda virou ``PropertyRequest``)."""
 
     portal = models.ForeignKey("core.Portal", on_delete=models.PROTECT, related_name="contact_messages")
@@ -983,6 +1001,8 @@ class ContactMessage(LegacyIdMixin, AbstractModel):
     subject = models.CharField(max_length=100, blank=True, default="")
     message = models.TextField()
     ip_address = models.GenericIPAddressField(null=True, blank=True)
+    referer = models.TextField(blank=True, default="")
+    is_mobile = models.BooleanField(default=False)
 
     class Meta(AbstractModel.Meta):
         app_label = "core"
@@ -991,7 +1011,7 @@ class ContactMessage(LegacyIdMixin, AbstractModel):
         return f"{self.name}: {self.subject}"
 
 
-class PropertyRequest(LegacyIdMixin, AbstractModel):
+class PropertyRequest(LegacyIdMixin, SubmissionAuditMixin, SoftDeleteMixin, AbstractModel):
     """Legado: ``EncomendaImovel`` + campos de encomenda em ``Contato``.
 
     ``is_partner_broadcast`` = versão "parceiro", enviada aos anunciantes com
@@ -1020,6 +1040,8 @@ class PropertyRequest(LegacyIdMixin, AbstractModel):
     message = models.TextField(blank=True, default="")
     is_partner_broadcast = models.BooleanField(default=False)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
+    referer = models.TextField(blank=True, default="")
+    is_mobile = models.BooleanField(default=False)
 
     class Meta(AbstractModel.Meta):
         app_label = "core"
@@ -1028,7 +1050,7 @@ class PropertyRequest(LegacyIdMixin, AbstractModel):
         return f"{self.name} ({self.get_purpose_display()})"
 
 
-class AdvertiserLead(LegacyIdMixin, AbstractModel):
+class AdvertiserLead(LegacyIdMixin, SubmissionAuditMixin, SoftDeleteMixin, AbstractModel):
     """Legado: ``LeadSite``. Interessado em anunciar (landing B2B / página Anunciar)."""
 
     portal = models.ForeignKey("core.Portal", on_delete=models.PROTECT, related_name="advertiser_leads")
@@ -1037,6 +1059,9 @@ class AdvertiserLead(LegacyIdMixin, AbstractModel):
     phone = models.CharField(max_length=30, blank=True, default="")
     company = models.CharField(max_length=120, blank=True, default="")
     message = models.TextField(blank=True, default="")
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    referer = models.TextField(blank=True, default="")
+    is_mobile = models.BooleanField(default=False)
 
     class Meta(AbstractModel.Meta):
         app_label = "core"
@@ -1058,6 +1083,36 @@ class BlockedSender(LegacyIdMixin, AbstractModel):
 
     def __str__(self):
         return self.email or str(self.ip_address)
+
+
+class RejectedSubmission(AbstractModel):
+    """Envio de formulário público barrado antes de virar lead (remetente bloqueado ou reCAPTCHA)."""
+
+    class Reason(models.TextChoices):
+        BLOCKED_SENDER = "BLOCKED_SENDER", "Remetente bloqueado"
+        RECAPTCHA_MISSING = "RECAPTCHA_MISSING", "Sem token do reCAPTCHA"
+        RECAPTCHA_FAILED = "RECAPTCHA_FAILED", "reCAPTCHA reprovado"
+
+    portal = models.ForeignKey("core.Portal", on_delete=models.SET_NULL, null=True, blank=True, related_name="rejected_submissions")
+    form = models.CharField(max_length=30, help_text="inquiry, contact, property_request ou advertiser_lead")
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    name = models.CharField(max_length=150, blank=True, default="")
+    email = models.CharField(max_length=120, blank=True, default="")
+    phone = models.CharField(max_length=30, blank=True, default="")
+    message = models.TextField(blank=True, default="")
+    property_reference_code = models.CharField(max_length=45, blank=True, default="")
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    referer = models.TextField(blank=True, default="")
+    is_mobile = models.BooleanField(default=False)
+    recaptcha_score = models.FloatField(null=True, blank=True)
+    recaptcha_action = models.CharField(max_length=60, blank=True, default="")
+    detail = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta(AbstractModel.Meta):
+        app_label = "core"
+
+    def __str__(self):
+        return f"{self.form} {self.reason} {self.email}"
 
 
 # =============================================================================
@@ -1434,6 +1489,56 @@ class IntegrationLog(LegacyIdMixin, AbstractModel):
 
     def __str__(self):
         return f"{self.service} {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class Dispatch(AbstractModel):
+    """Um envio feito pelo sistema (e-mail ou CRM): destinatário, resultado e registro de origem.
+
+    A linha nasce ``PENDING`` junto com o lead e é fechada pela tarefa de fundo; pendente
+    antigo é envio que se perdeu. ``source_type``/``source_id`` apontam o registro de origem
+    sem FK, para o histórico sobreviver à exclusão dele.
+    """
+
+    class Channel(models.TextChoices):
+        EMAIL = "EMAIL", "E-mail"
+        CRM = "CRM", "CRM"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pendente"
+        SENT = "SENT", "Enviado"
+        FAILED = "FAILED", "Falhou"
+
+    channel = models.CharField(max_length=10, choices=Channel.choices)
+    kind = models.CharField(max_length=40)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    portal = models.ForeignKey("core.Portal", on_delete=models.SET_NULL, null=True, blank=True, related_name="dispatches")
+    advertiser = models.ForeignKey("core.Advertiser", on_delete=models.SET_NULL, null=True, blank=True, related_name="dispatches")
+    source_type = models.CharField(max_length=40, blank=True, default="")
+    source_id = models.UUIDField(null=True, blank=True)
+    recipient = models.CharField(max_length=255, blank=True, default="", help_text="E-mail ou URL do CRM")
+    recipient_name = models.CharField(max_length=150, blank=True, default="")
+    cc = models.JSONField(default=list, blank=True)
+    reply_to = models.CharField(max_length=254, blank=True, default="")
+    subject = models.CharField(max_length=255, blank=True, default="")
+    request_payload = models.TextField(blank=True, default="")
+    response = models.TextField(blank=True, default="", help_text="Resposta do provedor ou erro")
+    provider_message_id = models.CharField(max_length=255, blank=True, default="", db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    delivery_event = models.CharField(max_length=30, blank=True, default="", help_text="Último evento do provedor (webhook)")
+    delivery_event_at = models.DateTimeField(null=True, blank=True)
+    delivery_detail = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta(AbstractModel.Meta):
+        app_label = "core"
+        verbose_name_plural = "dispatches"
+        indexes = [
+            models.Index(fields=["source_type", "source_id"]),
+            models.Index(fields=["status", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.channel} {self.kind} -> {self.recipient} ({self.status})"
 
 
 # =============================================================================

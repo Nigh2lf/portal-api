@@ -23,9 +23,14 @@ Query params: `search` (`name`, `email`, `phone`, `subject`, `message`),
 
 ## GET /api/v1/contact-messages/{id}/
 
-`data`: campos da listagem + `message`, `ip_address`, `legacy_id`,
+`data`: campos da listagem + `message`, `ip_address`, `referer`, `is_mobile`, `recaptcha_status` (`APPROVED` | `UNVERIFIED` = Google não respondeu | `DISABLED` | vazio nos antigos), `recaptcha_score` (ou `null`), `deleted_at`, `deleted_by_email` (ou `null`), `legacy_id`,
 `updated_at`.
 
 ## DELETE /api/v1/contact-messages/{id}/
 
-Remoção física. Resposta `204`.
+Exclusão lógica: grava `deleted_at` e `deleted_by`; o registro sai das listagens
+(do admin, do painel do anunciante e das estatísticas) e continua consultável por
+`?deleted=true` e pelo detalhe. Resposta `204`; repetir a exclusão dá `404`.
+
+Listagem: `?deleted=true` mostra só os excluídos. Os e-mails deste registro:
+`GET /api/v1/dispatches/?source_type=contact_message&source_id={id}`.

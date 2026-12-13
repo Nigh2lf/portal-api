@@ -33,7 +33,7 @@ send_template_email(
 marca do portal (nome, logo, cor e e-mail de atendimento) e o nome do portal como
 remetente; com `EMAIL_SENDER_USE_PORTAL_ADDRESS=true`, o endereço também é o do
 portal (exige os domínios validados na Brevo). Os services chamam por
-`core.services.background_tasks.run_after_commit`: o visitante não espera o provedor.
+`core.services.dispatch_log.dispatch_after_commit`: o visitante não espera o provedor.
 
 | Função | Destino | Legado |
 |---|---|---|
@@ -49,6 +49,29 @@ portal (exige os domínios validados na Brevo). Os services chamam por
 Templates: `notification.html` (genérico: linhas de dados, mensagem, botão),
 `advertiser_welcome.html`, `monthly_report.html`, `import_report.html`.
 
+## Auditoria dos envios (`Dispatch`)
+
+Todo e-mail vira uma linha em `Dispatch`, visível no admin em **Disparos** e no
+detalhe de cada lead (`core/services/dispatch_log.py`):
+
+- `send_template_email` registra sozinho (destinatário, assunto, resultado e o
+  `messageId` da Brevo). Os e-mails dos portais passam `track=False` porque
+  `portal_emails._send` registra com mais contexto: portal, anunciante e o
+  registro de origem.
+- `dispatch_after_commit(fn, id)` roda a função duas vezes: na hora, só para gravar
+  as linhas `PENDING` na transação do lead; depois do commit, para enviar e fechar
+  cada linha (`SENT`/`FAILED`). Pendente antigo = envio perdido (processo caiu).
+- O admin reenvia uma linha (`POST /dispatches/{id}/resend/`): a função do fluxo
+  roda com `DispatchRun(only=<linha>)` e só aquele destinatário recebe de novo.
+- O serviço de e-mail devolve `SendResult` (`ok`, `message_id`, `error`), que vale
+  como booleano.
+- Entrega, bounce e spam chegam pelo webhook da Brevo
+  (`public/modules/webhook/docs/index.md`, `BREVO_WEBHOOK_SECRET`).
+
+Função nova de e-mail de portal: receba `run: DispatchRun | None = None`, passe
+`kind`, `run` e `source` ao `_send` e, se o admin deve poder reenviar, registre o
+`kind` em `core/modules/dispatch/service/dispatch_service.py`.
+
 ## Configuração
 
 | Variável | Descrição |
@@ -57,6 +80,7 @@ Templates: `notification.html` (genérico: linhas de dados, mensagem, botão),
 | `BREVO_API_KEY` | Chave da API transacional da Brevo (obrigatória em produção: check `core.W003`) |
 | `BREVO_API_URL` | Default `https://api.brevo.com/v3/smtp/email` |
 | `EMAIL_API_TIMEOUT` | Timeout em segundos (default 10) |
+| `BREVO_WEBHOOK_SECRET` | Segredo do webhook de entrega; vazio = desligado |
 | `EMAIL_SENDER_NAME` / `EMAIL_SENDER_ADDRESS` | Remetente (precisa estar validado na Brevo) |
 | `EMAIL_BRAND_NAME`, `EMAIL_PRIMARY_COLOR`, `EMAIL_SUPPORT_ADDRESS`, `EMAIL_LOGO_URL` | Branding dos templates |
 

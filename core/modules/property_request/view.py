@@ -2,6 +2,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from core.classes.base_viewset import BaseModelViewSet
 from core.classes.permission import CustomPermissionClass
+from core.classes.soft_delete_view import SoftDeletedScopeMixin
 from core.models import PropertyRequest
 from core.modules.property_request.serializer import (
     PropertyRequestDetailSerializer,
@@ -9,7 +10,7 @@ from core.modules.property_request.serializer import (
 )
 
 
-class PropertyRequestViewSet(BaseModelViewSet):
+class PropertyRequestViewSet(SoftDeletedScopeMixin, BaseModelViewSet):
     view_name = "property_request"
     router_user = ["ADMIN"]
     permission_classes = [IsAuthenticated, CustomPermissionClass]
@@ -35,6 +36,8 @@ class PropertyRequestViewSet(BaseModelViewSet):
         return PropertyRequestDetailSerializer
 
     def get_queryset(self):
-        return PropertyRequest.objects.select_related(
-            "portal", "advertiser", "property_type", "city", "neighborhood"
+        return self.scope_deleted(
+            PropertyRequest.objects.select_related(
+                "portal", "advertiser", "property_type", "city", "neighborhood", "deleted_by"
+            )
         )

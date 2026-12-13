@@ -23,13 +23,20 @@ Formulários do `portal-web`. Toda resposta usa o envelope
   nada é gravado. Chamadas do servidor do site trazem o IP do visitante em
   `X-Visitor-Ip`, aceito só com `X-Site-Proxy-Secret` = `SITE_PROXY_SECRET`
   (`core/middleware/visitor_ip.py`).
-- `ip_address` é gravado em `ContactMessage` e `PropertyRequest`
-  (`AdvertiserLead` não tem o campo).
+- Os três gravam a origem do visitante: `ip_address`, `referer` e `is_mobile`
+  (do `Referer` e do `User-Agent`; nas chamadas do servidor do site vêm em
+  `X-Visitor-Referer` e `X-Visitor-User-Agent`, aceitos com o mesmo segredo do IP),
+  mais o resultado do reCAPTCHA (`recaptcha_status`, `recaptcha_score`).
+- Envio barrado (remetente bloqueado ou reCAPTCHA) é gravado em
+  `RejectedSubmission` (admin → Tentativas barradas).
+- Cada e-mail disparado fica em `Dispatch` (admin → Disparos), pendente desde a
+  gravação do lead até a resposta do provedor.
 - **reCAPTCHA v3** (`public/services/recaptcha.py`): com `RECAPTCHA_SECRET_KEY`
   configurada, `recaptcha_token` é obrigatório e precisa de score ≥
   `RECAPTCHA_MIN_SCORE` (0,5) e da ação do formulário (`contato`, `encomenda`,
   `anunciar`); senão `400` em `error.recaptcha_token`. Sem a variável, não
-  valida. Se o Google não responder, o envio passa (fica no log).
+  valida. Se o Google não responder, o envio passa e o lead fica com
+  `recaptcha_status = UNVERIFIED`.
 - **E-mails** (`core/services/portal_emails.py`, em thread depois do commit):
   - contato: ao e-mail do portal, `Reply-To` = visitante, assunto
     `[Contato Site] - <assunto>`;

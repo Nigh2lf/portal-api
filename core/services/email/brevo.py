@@ -12,7 +12,7 @@ import logging
 import urllib.request
 from urllib.error import HTTPError, URLError
 
-from .base import EmailMessage, EmailService
+from .base import EmailMessage, EmailService, SendResult
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ class BrevoEmailService(EmailService):
             payload["tags"] = message.tags
         return payload
 
-    def send(self, message: EmailMessage) -> bool:
+    def send(self, message: EmailMessage) -> SendResult:
         data = json.dumps(self.build_payload(message)).encode("utf-8")
         req = urllib.request.Request(  # noqa: S310 - URL fixa da Brevo (ou settings)
             self.api_url,
@@ -58,19 +58,23 @@ class BrevoEmailService(EmailService):
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # noqa: S310
+                body = resp.read().decode("utf-8", errors="replace")
                 if 200 <= resp.status < 300:
-                    return True
+                    message_id = ""
+                    with contextlib.suppress(Exception):  # corpo sem JSON não invalida o envio
+                        message_id = str(json.loads(body or "{}").get("messageId") or "")
+                    return SendResult(True, message_id=message_id)
                 logger.error("Brevo rejeitou o envio: status=%s", resp.status)
-                return False
+                return SendResult(False, error=f"Brevo respondeu {resp.status}: {body[:300]}")
         except HTTPError as e:
             detalhe = ""
             with contextlib.suppress(Exception):  # corpo opcional
                 detalhe = e.read().decode("utf-8", errors="replace")[:300]
             logger.error("Brevo HTTPError %s: %s %s", e.code, e.reason, detalhe)
-            return False
+            return SendResult(False, error=f"Brevo HTTP {e.code} {e.reason}: {detalhe}".strip())
         except (URLError, TimeoutError) as e:
             logger.error("Brevo indisponível: %s", e)
-            return False
-        except Exception:  # noqa: BLE001 - e-mail nunca derruba o fluxo de negócio
+            return SendResult(False, error=f"Brevo indisponível: {e}")
+        except Exception as e:  # noqa: BLE001 - e-mail nunca derruba o fluxo de negócio
             logger.exception("Falha inesperada ao enviar e-mail via Brevo.")
-            return False
+            return SendResult(False, error=f"{type(e).__name__}: {e}")

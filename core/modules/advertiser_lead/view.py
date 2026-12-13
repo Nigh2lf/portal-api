@@ -2,6 +2,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from core.classes.base_viewset import BaseModelViewSet
 from core.classes.permission import CustomPermissionClass
+from core.classes.soft_delete_view import SoftDeletedScopeMixin
 from core.models import AdvertiserLead
 from core.modules.advertiser_lead.serializer import (
     AdvertiserLeadDetailSerializer,
@@ -9,7 +10,7 @@ from core.modules.advertiser_lead.serializer import (
 )
 
 
-class AdvertiserLeadViewSet(BaseModelViewSet):
+class AdvertiserLeadViewSet(SoftDeletedScopeMixin, BaseModelViewSet):
     view_name = "advertiser_lead"
     router_user = ["ADMIN"]
     permission_classes = [IsAuthenticated, CustomPermissionClass]
@@ -26,4 +27,4 @@ class AdvertiserLeadViewSet(BaseModelViewSet):
         return AdvertiserLeadDetailSerializer
 
     def get_queryset(self):
-        return AdvertiserLead.objects.select_related("portal")
+        return self.scope_deleted(AdvertiserLead.objects.select_related("portal", "deleted_by"))

@@ -22,6 +22,7 @@ class AdvertiserLeadListSerializer(serializers.ModelSerializer):
 
 class AdvertiserLeadDetailSerializer(serializers.ModelSerializer):
     portal_name = serializers.CharField(source="portal.name", read_only=True)
+    deleted_by_email = serializers.CharField(source="deleted_by.email", read_only=True, allow_null=True)
 
     class Meta:
         model = AdvertiserLead
@@ -34,6 +35,13 @@ class AdvertiserLeadDetailSerializer(serializers.ModelSerializer):
             "message",
             "portal",
             "portal_name",
+            "ip_address",
+            "referer",
+            "is_mobile",
+            "recaptcha_status",
+            "recaptcha_score",
+            "deleted_at",
+            "deleted_by_email",
             "legacy_id",
             "created_at",
             "updated_at",

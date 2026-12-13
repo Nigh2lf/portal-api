@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from django.conf import settings
 
-from .base import EmailMessage, EmailService, NullEmailService
+from .base import EmailMessage, EmailService, NullEmailService, SendResult
 from .brevo import BrevoEmailService
 
-__all__ = ["EmailMessage", "EmailService", "NullEmailService", "BrevoEmailService", "get_email_service"]
+__all__ = ["EmailMessage", "EmailService", "NullEmailService", "SendResult", "BrevoEmailService", "get_email_service"]
 
 
 def get_email_service() -> EmailService:

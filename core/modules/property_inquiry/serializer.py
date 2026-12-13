@@ -29,6 +29,7 @@ class PropertyInquiryDetailSerializer(serializers.ModelSerializer):
     advertiser_name = serializers.CharField(source="advertiser.name", read_only=True)
     portal_name = serializers.CharField(source="portal.name", read_only=True)
     property_title = serializers.CharField(source="property.title", read_only=True, allow_null=True)
+    deleted_by_email = serializers.CharField(source="deleted_by.email", read_only=True, allow_null=True)
 
     class Meta:
         model = PropertyInquiry
@@ -50,6 +51,10 @@ class PropertyInquiryDetailSerializer(serializers.ModelSerializer):
             "referer",
             "is_mobile",
             "forwarded_to_crm_at",
+            "recaptcha_status",
+            "recaptcha_score",
+            "deleted_at",
+            "deleted_by_email",
             "legacy_id",
             "created_at",
             "updated_at",

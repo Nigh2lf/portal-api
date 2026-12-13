@@ -2,8 +2,8 @@
 
 Sem ``RECAPTCHA_SECRET_KEY`` a validação é desligada (dev). Com a chave, todo
 envio precisa de um token aprovado: ``success`` e score >= ``RECAPTCHA_MIN_SCORE``
-(0,5 como no legado). Se o Google não responder, o envio passa e o caso fica no
-log: perder um lead por falha do Google é pior que deixar passar um spam.
+(0,5 como no legado). Se o Google não responder, o envio passa e o lead fica marcado
+como ``UNVERIFIED``: perder um lead por falha do Google é pior que deixar passar um spam.
 """
 
 from __future__ import annotations
@@ -12,14 +12,34 @@ import json
 import logging
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 
 from django.conf import settings
 from rest_framework import serializers
+
+from core.models import RecaptchaStatus
 
 logger = logging.getLogger(__name__)
 
 VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify"
 FAILED_MESSAGE = "Não conseguimos confirmar que o envio foi feito por uma pessoa. Recarregue a página e tente de novo."
+
+
+@dataclass(frozen=True)
+class RecaptchaVerdict:
+    status: str
+    score: float | None = None
+    action: str = ""
+    detail: str = ""
+
+
+class RecaptchaRejected(serializers.ValidationError):
+    """400 em ``recaptcha_token``, com o veredito para o registro da tentativa barrada."""
+
+    def __init__(self, verdict: RecaptchaVerdict, missing: bool = False):
+        super().__init__({"recaptcha_token": [FAILED_MESSAGE]})
+        self.verdict = verdict
+        self.missing = missing
 
 
 def _query_google(token: str, ip: str | None) -> dict | None:
@@ -40,7 +60,7 @@ def _query_google(token: str, ip: str | None) -> dict | None:
         return None
 
 
-def ensure_human(token: str | None, ip: str | None = None, action: str = "") -> None:
+def ensure_human(token: str | None, ip: str | None = None, action: str = "") -> RecaptchaVerdict:
     """
     Levanta 400 em ``recaptcha_token`` quando o token falta ou é reprovado
 
@@ -48,14 +68,17 @@ def ensure_human(token: str | None, ip: str | None = None, action: str = "") -> 
         token: token gerado pelo grecaptcha.execute no navegador
         ip: IP do visitante (opcional, ajuda o Google)
         action: ação esperada (ex.: "contato"); conferida só quando informada
+
+    Returns:
+        RecaptchaVerdict: aprovado (com score), não verificado (Google fora do ar) ou validação desligada
     """
     if not getattr(settings, "RECAPTCHA_SECRET_KEY", ""):
-        return
+        return RecaptchaVerdict(RecaptchaStatus.DISABLED)
     if not token:
-        raise serializers.ValidationError({"recaptcha_token": [FAILED_MESSAGE]})
+        raise RecaptchaRejected(RecaptchaVerdict("", detail="Envio sem token."), missing=True)
     result = _query_google(token, ip)
     if result is None:
-        return
+        return RecaptchaVerdict(RecaptchaStatus.UNVERIFIED)
     score = float(result.get("score") or 0)
     approved = bool(result.get("success")) and score >= settings.RECAPTCHA_MIN_SCORE
     if approved and action and result.get("action") and result.get("action") != action:
@@ -68,4 +91,7 @@ def ensure_human(token: str | None, ip: str | None = None, action: str = "") -> 
             result.get("error-codes"),
             ip,
         )
-        raise serializers.ValidationError({"recaptcha_token": [FAILED_MESSAGE]})
+        errors = ", ".join(str(e) for e in result.get("error-codes") or [])
+        detail = errors or (f"Ação esperada: {action}" if result.get("action") != action and action else "Score abaixo do mínimo.")
+        raise RecaptchaRejected(RecaptchaVerdict("", score=score, action=str(result.get("action") or ""), detail=detail))
+    return RecaptchaVerdict(RecaptchaStatus.APPROVED, score=score, action=str(result.get("action") or ""))

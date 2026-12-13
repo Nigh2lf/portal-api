@@ -65,6 +65,8 @@ BlockedSender, State, ScheduledTaskRun
 | view `imovelrejeitado` | `RejectedProperty` | Era view; vira tabela de moderação. |
 | `ControleTarefasAutomaticas` | `ScheduledTaskRun` | Ganha `status` e `details`. |
 | `API_Retorno` | `IntegrationLog` | Ganha `service`. |
+| (novo) | `Dispatch` | Uma linha por e-mail ou chamada de CRM: destinatário, status (`PENDING`/`SENT`/`FAILED`), resposta do provedor, evento de entrega e registro de origem (`source_type` + `source_id`, sem FK). |
+| (novo) | `RejectedSubmission` | Envio de formulário barrado por `BlockedSender` ou reCAPTCHA. |
 | `dica` | `Tip` | |
 | WordPress `wp_posts` | `BlogPost` | Migra do banco `blogportal`. |
 
@@ -89,3 +91,7 @@ BlockedSender, State, ScheduledTaskRun
 6. **Contato e encomenda separados** (`ContactMessage` × `PropertyRequest`); no legado era uma tabela com 18 colunas opcionais.
 7. **Estatísticas brutas ficam** (`PropertyView`, `PropertyContactClick`, `AdImpression`) porque o painel filtra por período; o cron condensa em `*Monthly` e purga as brutas depois de N dias.
 8. Favoritos continuam em cookie (sem tabela), como no legado.
+
+Auditoria dos leads (2026-12-12): `PropertyInquiry`, `ContactMessage`, `PropertyRequest` e `AdvertiserLead` têm
+exclusão lógica (`SoftDeleteMixin`; leitores usam `.alive()`), resultado do reCAPTCHA (`recaptcha_status`,
+`recaptcha_score`) e origem do visitante (`ip_address`, `referer`, `is_mobile`).

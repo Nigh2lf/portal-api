@@ -14,17 +14,18 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from core.models import LogModelChange, LogRequest, SearchLog
+from core.models import LogModelChange, LogRequest, RejectedSubmission, SearchLog
 
 RETENTIONS = (
     (LogRequest, "LOG_REQUESTS_RETENTION_DAYS", 30),
     (LogModelChange, "MODEL_AUDIT_RETENTION_DAYS", 30),
     (SearchLog, "SEARCH_LOG_RETENTION_DAYS", 120),
+    (RejectedSubmission, "REJECTED_SUBMISSIONS_RETENTION_DAYS", 180),
 )
 
 
 class Command(BaseCommand):
-    help = "Apaga LogRequest, LogModelChange e SearchLog mais antigos que a retenção configurada."
+    help = "Apaga LogRequest, LogModelChange, SearchLog e RejectedSubmission mais antigos que a retenção configurada."
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Só conta, não apaga.")

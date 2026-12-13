@@ -5,8 +5,9 @@ Cada função monta destinatários e conteúdo seguindo o legado (``Contato.php`
 ``EstatisticaDispararRelatorio.php`` e o relatório da carga do XML) e chama
 ``send_template_email``. Nenhuma levanta: devolvem quantos e-mails o provedor aceitou.
 
-Os services chamam estas funções por ``run_after_commit`` para o visitante não
-esperar o provedor.
+Os services chamam estas funções por ``dispatch_after_commit`` para o visitante não
+esperar o provedor. Cada e-mail vira uma linha em ``Dispatch`` (``core/services/dispatch_log.py``):
+``run`` diz se a chamada só registra os pendentes, entrega ou reenvia uma linha.
 """
 
 from __future__ import annotations
@@ -16,7 +17,9 @@ import logging
 from django.conf import settings
 from django.db.models import Q
 
-from core.models import Advertiser, Portal, PropertyPhoto
+from core.models import Advertiser, Dispatch, Portal, PropertyPhoto
+from core.services import dispatch_log
+from core.services.dispatch_log import DispatchRun
 from core.services.portal_urls import absolute_media_url, portal_site_url
 from core.services.services_emails import send_template_email
 
@@ -58,17 +61,48 @@ def portal_sender(portal: Portal | None) -> dict:
     return sender
 
 
-def _send(portal, *, to_email, to_name="", subject, template="notification.html", context=None, **kwargs) -> int:
-    ok = send_template_email(
+def _send(
+    portal,
+    *,
+    kind,
+    to_email,
+    to_name="",
+    subject,
+    template="notification.html",
+    context=None,
+    run: DispatchRun | None = None,
+    source=None,
+    advertiser=None,
+    **kwargs,
+) -> int:
+    """Registra o envio em ``Dispatch`` e manda o e-mail; em modo REGISTER só deixa a linha pendente."""
+    dispatch, deliver = dispatch_log.claim_dispatch(
+        run,
+        channel=Dispatch.Channel.EMAIL,
+        kind=kind,
+        recipient=to_email or "",
+        recipient_name=to_name or "",
+        subject=subject,
+        cc=kwargs.get("cc"),
+        reply_to=kwargs.get("reply_to", ""),
+        portal=portal,
+        advertiser=advertiser,
+        source=source,
+    )
+    if not deliver:
+        return 0
+    result = send_template_email(
         to_email=to_email,
         to_name=to_name,
         subject=subject,
         template=template,
         context=portal_email_context(portal, **(context or {})),
+        track=False,
         **portal_sender(portal),
         **kwargs,
     )
-    return int(bool(ok))
+    dispatch_log.finish_email_dispatch(dispatch, result)
+    return int(bool(result))
 
 
 def _money(value) -> str:
@@ -100,7 +134,7 @@ def _region(portal: Portal) -> str:
 # ---------------------------------------------------------------------------
 # Leads do site
 # ---------------------------------------------------------------------------
-def send_contact_message_email(message_id) -> int:
+def send_contact_message_email(message_id, run: DispatchRun | None = None) -> int:
     """"Fale conosco": e-mail ao portal, com resposta direto ao visitante (legado: ``Contato.php``)."""
     from core.models import ContactMessage
 
@@ -111,6 +145,9 @@ def send_contact_message_email(message_id) -> int:
     subject = f"[Contato Site] - {message.subject}" if message.subject else f"[Contato Site] - {message.name}"
     return _send(
         portal,
+        kind=dispatch_log.KIND_CONTACT,
+        run=run,
+        source=message,
         to_email=portal.email,
         to_name=portal.name,
         subject=subject,
@@ -160,7 +197,7 @@ def property_request_recipients(portal: Portal):
     )
 
 
-def send_property_request_emails(request_id) -> int:
+def send_property_request_emails(request_id, run: DispatchRun | None = None) -> int:
     """
     Encomenda de imóvel: ao portal sempre; na versão "parceiro", também a cada anunciante
     que recebe encomendas (legado: ``ImovelEncomenda.php`` e ``ImovelEncomenda2.php``)
@@ -186,6 +223,10 @@ def send_property_request_emails(request_id) -> int:
     for advertiser in partners:
         sent += _send(
             portal,
+            kind=dispatch_log.KIND_PROPERTY_REQUEST_PARTNER,
+            run=run,
+            source=request,
+            advertiser=advertiser,
             to_email=advertiser.email,
             to_name=advertiser.name,
             subject=subject,
@@ -207,6 +248,9 @@ def send_property_request_emails(request_id) -> int:
     )
     sent += _send(
         portal,
+        kind=dispatch_log.KIND_PROPERTY_REQUEST,
+        run=run,
+        source=request,
         to_email=portal.email,
         to_name=portal.name,
         subject=subject,
@@ -224,7 +268,7 @@ def send_property_request_emails(request_id) -> int:
     return sent
 
 
-def send_advertiser_lead_email(lead_id) -> int:
+def send_advertiser_lead_email(lead_id, run: DispatchRun | None = None) -> int:
     """"Quero anunciar" (landing B2B): e-mail comercial ao portal (legado: ``landing2/index.php``)."""
     from core.models import AdvertiserLead
 
@@ -234,6 +278,9 @@ def send_advertiser_lead_email(lead_id) -> int:
     portal = lead.portal
     return _send(
         portal,
+        kind=dispatch_log.KIND_ADVERTISER_LEAD,
+        run=run,
+        source=lead,
         to_email=portal.email,
         to_name=portal.name,
         subject=f"[Quero anunciar] {lead.name}" + (f" - {lead.company}" if lead.company else ""),
@@ -265,7 +312,7 @@ def _cover_url(property_obj) -> str:
     return absolute_media_url(photo.thumbnail) or absolute_media_url(photo.image) or photo.source_url
 
 
-def send_property_inquiry_email(inquiry_id) -> int:
+def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> int:
     """
     "Fale com o anunciante": e-mail ao anunciante com cópia ao portal e resposta ao visitante
     (legado: ``Contactar.php``)
@@ -290,6 +337,10 @@ def send_property_inquiry_email(inquiry_id) -> int:
     to_email = advertiser.email if has_email else portal.email
     return _send(
         portal,
+        kind=dispatch_log.KIND_INQUIRY,
+        run=run,
+        source=inquiry,
+        advertiser=advertiser,
         to_email=to_email,
         to_name=advertiser.name,
         subject=f"[Cód - {code}] - {inquiry.name} tem interesse no imóvel - {portal.name}",
@@ -318,7 +369,7 @@ def send_property_inquiry_email(inquiry_id) -> int:
 # ---------------------------------------------------------------------------
 # Conta do anunciante
 # ---------------------------------------------------------------------------
-def send_advertiser_welcome_emails(advertiser_id) -> int:
+def send_advertiser_welcome_emails(advertiser_id, run: DispatchRun | None = None) -> int:
     """Cadastro pelo site: boas-vindas ao anunciante e aviso ao portal (legado: ``Cadastro.php``)."""
     advertiser = (
         Advertiser.objects.select_related("portal", "portal__main_city__state", "plan").filter(pk=advertiser_id).first()
@@ -329,6 +380,10 @@ def send_advertiser_welcome_emails(advertiser_id) -> int:
     site = portal_site_url(portal)
     sent = _send(
         portal,
+        kind=dispatch_log.KIND_WELCOME,
+        run=run,
+        source=advertiser,
+        advertiser=advertiser,
         to_email=advertiser.email,
         to_name=advertiser.name,
         subject=f"Bem-vindo(a) ao {portal.name}",
@@ -345,6 +400,10 @@ def send_advertiser_welcome_emails(advertiser_id) -> int:
     )
     sent += _send(
         portal,
+        kind=dispatch_log.KIND_NEW_ADVERTISER,
+        run=run,
+        source=advertiser,
+        advertiser=advertiser,
         to_email=portal.email,
         to_name=portal.name,
         subject=f"Novo Cadastro no site {portal.name}",
@@ -367,7 +426,7 @@ def send_advertiser_welcome_emails(advertiser_id) -> int:
     return sent
 
 
-def send_password_changed_email(user_id) -> int:
+def send_password_changed_email(user_id, run: DispatchRun | None = None) -> int:
     """Aviso ao anunciante de que a senha foi trocada pelo painel."""
     from core.models import User
 
@@ -378,6 +437,10 @@ def send_password_changed_email(user_id) -> int:
     portal = advertiser.portal if advertiser else None
     return _send(
         portal,
+        kind=dispatch_log.KIND_PASSWORD_CHANGED,
+        run=run,
+        source=user,
+        advertiser=advertiser,
         to_email=user.email,
         to_name=user.name or "",
         subject="Sua senha foi alterada",
@@ -419,6 +482,9 @@ def send_monthly_report_email(advertiser, totals: dict, period_label: str) -> in
         rows.append({"label": "Encomendas", "value": fmt(totals["property_requests"])})
     return _send(
         portal,
+        kind=dispatch_log.KIND_MONTHLY_REPORT,
+        source=advertiser,
+        advertiser=advertiser,
         to_email=advertiser.email,
         to_name=advertiser.name,
         subject=f"{portal.name} - Relatório Mensal {advertiser.name}",
@@ -450,6 +516,9 @@ def send_import_report_email(run, problems: list[dict], problems_more: int = 0) 
     bcc = getattr(settings, "XML_IMPORT_REPORT_EMAIL", "")
     return _send(
         portal,
+        kind=dispatch_log.KIND_IMPORT_REPORT,
+        source=run,
+        advertiser=advertiser,
         to_email=advertiser.email,
         to_name=advertiser.name,
         subject=f"Relatório Importação - {advertiser.name}",
@@ -480,6 +549,8 @@ def send_import_batch_summary_email(batch, summary: dict) -> int:
     portal = Portal.objects.filter(legacy_id=1).first()
     return _send(
         portal,
+        kind=dispatch_log.KIND_IMPORT_BATCH,
+        source=batch,
         to_email=to_email,
         subject=f"Importação XML: {batch.get_status_display()} ({batch.ok} ok, {batch.failed} com falha)",
         tags=["import_batch"],

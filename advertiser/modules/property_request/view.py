@@ -23,6 +23,6 @@ class AdvertiserPropertyRequestViewSet(CurrentAdvertiserMixin, BaseModelViewSet)
         advertiser = self.advertiser
         if not advertiser.receives_property_requests:
             return PropertyRequest.objects.none()
-        return PropertyRequest.objects.filter(
+        return PropertyRequest.objects.alive().filter(
             is_partner_broadcast=True, portal_id=advertiser.portal_id
         ).select_related("property_type", "city", "neighborhood")

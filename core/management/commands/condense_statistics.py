@@ -110,7 +110,7 @@ class Command(BaseCommand):
         clicks = PropertyContactClick.objects.filter(in_range).values("advertiser_id")
         add(clicks.filter(channel=ContactChannel.PHONE).annotate(total=Count("id")), "phone_clicks")
         add(clicks.filter(channel=ContactChannel.WHATSAPP).annotate(total=Count("id")), "whatsapp_clicks")
-        add(PropertyInquiry.objects.filter(in_range).values("advertiser_id").annotate(total=Count("id")), "inquiries")
+        add(PropertyInquiry.objects.alive().filter(in_range).values("advertiser_id").annotate(total=Count("id")), "inquiries")
 
         ads: dict = {}
         for row in AdImpression.objects.filter(in_range).values("ad_id").annotate(total=Count("id")):

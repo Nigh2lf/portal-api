@@ -15,6 +15,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.template.loader import render_to_string
 
 from .email import get_email_service
+from .email.base import SendResult
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,8 @@ def send_template_email(
     cc: list[str] | None = None,
     sender_name: str = "",
     sender_email: str = "",
-) -> bool:
+    track: bool = True,
+) -> SendResult:
     """
     Renderiza um template de ``core/template_emails`` e envia pelo serviço configurado
 
@@ -102,24 +104,46 @@ def send_template_email(
         cc: cópias (ex.: o e-mail do portal no lead do anunciante)
         sender_name: nome do remetente; vazio = ``EMAIL_SENDER_NAME``
         sender_email: e-mail do remetente; vazio = ``EMAIL_SENDER_ADDRESS``
+        track: grava o envio em ``Dispatch``; False quando quem chama já registra (``portal_emails``)
 
     Returns:
-        True se o provedor aceitou o envio; nunca levanta
+        SendResult (vale como booleano): aceito ou não pelo provedor; nunca levanta
     """
+    dispatch = None
+    if track:
+        from core.models import Dispatch
+        from core.services.dispatch_log import claim_dispatch
+
+        dispatch, _ = claim_dispatch(
+            None,
+            channel=Dispatch.Channel.EMAIL,
+            kind=(tags or [template.removesuffix(".html")])[0],
+            recipient=to_email or "",
+            recipient_name=to_name or "",
+            subject=subject,
+            cc=cc,
+            reply_to=reply_to,
+        )
     if not to_email:
-        return False
-    html = render_to_string(template, _email_context(context))
-    return get_email_service().send_html(
-        to_email=to_email,
-        to_name=to_name or "",
-        subject=subject,
-        html_content=html,
-        reply_to=reply_to,
-        tags=tags,
-        cc=cc,
-        sender_name=sender_name,
-        sender_email=sender_email,
-    )
+        result = SendResult(False, error="Sem destinatário.")
+    else:
+        html = render_to_string(template, _email_context(context))
+        result = get_email_service().send_html(
+            to_email=to_email,
+            to_name=to_name or "",
+            subject=subject,
+            html_content=html,
+            reply_to=reply_to,
+            tags=tags,
+            cc=cc,
+            sender_name=sender_name,
+            sender_email=sender_email,
+        )
+    if track:
+        from core.services.dispatch_log import finish_email_dispatch
+
+        finish_email_dispatch(dispatch, result)
+    return result
 
 
 # ---------------------------------------------------------------------------

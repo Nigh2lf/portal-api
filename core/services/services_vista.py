@@ -3,7 +3,8 @@
 Legado: ``RetornoLeadVista`` em ``FuncoesFormatacao.php``: ``POST {url}/lead?key={chave}``
 com o campo ``cadastro`` = JSON ``{"lead": {nome, fone, email, mensagem, veiculo, anuncio}}``.
 Só roda quando a integração tem a URL da API e a chave do cliente. Cada chamada fica
-em ``IntegrationLog``; deu certo, ``PropertyInquiry.forwarded_to_crm_at`` é preenchido.
+em ``IntegrationLog`` e em ``Dispatch`` (ligada à mensagem, visível no admin); deu certo,
+``PropertyInquiry.forwarded_to_crm_at`` é preenchido.
 """
 
 from __future__ import annotations
@@ -17,7 +18,9 @@ import urllib.request
 from django.conf import settings
 from django.utils import timezone
 
-from core.models import AdvertiserIntegration, IntegrationLog, PropertyInquiry
+from core.models import AdvertiserIntegration, Dispatch, IntegrationLog, PropertyInquiry
+from core.services import dispatch_log
+from core.services.dispatch_log import DispatchRun
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +50,13 @@ def build_vista_payload(inquiry: PropertyInquiry) -> dict:
     }
 
 
-def forward_inquiry_to_vista(inquiry_id) -> bool:
+def forward_inquiry_to_vista(inquiry_id, run: DispatchRun | None = None) -> bool:
     """
     Envia o lead ao Vista do anunciante, quando houver integração
 
     Args:
         inquiry_id: PropertyInquiry
+        run: modo do registro em ``Dispatch`` (pendente, entrega ou reenvio)
 
     Returns:
         True se o Vista aceitou; False sem integração ou em falha (nunca levanta)
@@ -65,6 +69,22 @@ def forward_inquiry_to_vista(inquiry_id) -> bool:
         return False
 
     payload = build_vista_payload(inquiry)
+    base_url = integration.vista_api_url.rstrip("/")
+    request_payload = json.dumps({"url": f"{base_url}/lead", **payload}, ensure_ascii=False)
+    dispatch, deliver = dispatch_log.claim_dispatch(
+        run,
+        channel=Dispatch.Channel.CRM,
+        kind=dispatch_log.KIND_VISTA_LEAD,
+        recipient=f"{base_url}/lead",
+        recipient_name="CRM Vista",
+        subject=f"Lead do imóvel {inquiry.property_reference_code}",
+        portal=inquiry.portal,
+        advertiser=inquiry.advertiser,
+        source=inquiry,
+        request_payload=request_payload,
+    )
+    if not deliver:
+        return False
     url = f"{integration.vista_api_url.rstrip('/')}/lead?{urllib.parse.urlencode({'key': integration.vista_customer_key})}"
     body = urllib.parse.urlencode({"cadastro": json.dumps(payload, ensure_ascii=False)}).encode("utf-8")
     req = urllib.request.Request(  # noqa: S310 - URL cadastrada pelo admin para o anunciante
@@ -96,10 +116,11 @@ def forward_inquiry_to_vista(inquiry_id) -> bool:
     IntegrationLog.objects.create(
         advertiser_id=inquiry.advertiser_id,
         service=SERVICE_NAME,
-        request_payload=json.dumps({"url": url.split("?")[0], **payload}, ensure_ascii=False),
+        request_payload=request_payload,
         response_payload=response_text,
         succeeded=succeeded,
     )
+    dispatch_log.finish_dispatch(dispatch, ok=succeeded, response=response_text)
     if succeeded:
         PropertyInquiry.objects.filter(pk=inquiry.pk).update(forwarded_to_crm_at=timezone.now())
     else:

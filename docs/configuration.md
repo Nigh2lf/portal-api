@@ -63,6 +63,7 @@ Configuração unificada — uma chave atende todos os serviços.
 | `BREVO_API_KEY` | — | Chave da API transacional da Brevo. **Obrigatória em produção** (check `core.W003`). |
 | `BREVO_API_URL` | `https://api.brevo.com/v3/smtp/email` | Endpoint da Brevo. |
 | `EMAIL_API_TIMEOUT` | `10` | Timeout do envio em segundos. |
+| `BREVO_WEBHOOK_SECRET` | — | Segredo do webhook de entrega da Brevo (`/api/v1/public/webhooks/brevo/?token=`). Vazio = webhook desligado (404). |
 | `VIACEP_URL` | `https://viacep.com.br/ws/{cep}/json/` | URL da ViaCEP com placeholder `{cep}`. |
 | `CEP_API_TIMEOUT` | `10` | Timeout da ViaCEP em segundos. |
 | `CEP_CACHE_DAYS` | `365` | Validade do cache em `PostalCode`; `0` = nunca expira. |
@@ -159,6 +160,7 @@ Detalhes em [request-logging.md](request-logging.md).
 | `LOG_REQUESTS_ENABLED` | `True` | Liga/desliga totalmente o middleware. |
 | `LOG_REQUESTS_RETENTION_DAYS` | `30` | Dias mantidos pelo comando `purge_logs`. |
 | `SEARCH_LOG_RETENTION_DAYS` | `120` | Dias de `SearchLog` mantidos pelo comando `purge_logs` ("mais procurados" lê os últimos 90). |
+| `REJECTED_SUBMISSIONS_RETENTION_DAYS` | `180` | Dias de `RejectedSubmission` (envios de formulário barrados) mantidos pelo `purge_logs`. |
 | `LOG_REQUESTS_MAX_BODY` | `10000` | Bytes máximos do body parseado; acima disso vira `"<truncated>"`. |
 | `LOG_REQUESTS_EXCLUDE_PATHS` | `/admin/,/static/,/media/,/favicon.ico,/api/v1/health,/api/schema,/api/docs,/api/redoc` | Prefixos de URL ignorados pelo log (csv). |
 

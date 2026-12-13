@@ -22,6 +22,7 @@ from core.views import (
     BlogPostViewSet,
     CityViewSet,
     ContactMessageViewSet,
+    DispatchViewSet,
     FeatureViewSet,
     IntegratorViewSet,
     NeighborhoodViewSet,
@@ -29,6 +30,7 @@ from core.views import (
     PortalMenuItemViewSet,
     PortalViewSet,
     ProfileViewSet,
+    PropertyContactClickViewSet,
     PropertyInquiryViewSet,
     PropertyRequestViewSet,
     PropertyTypeViewSet,
@@ -36,6 +38,7 @@ from core.views import (
     PublicAssetViewSet,
     PublicCacheViewSet,
     RejectedPropertyViewSet,
+    RejectedSubmissionViewSet,
     ScheduledTaskRunViewSet,
     StateViewSet,
     TipViewSet,
@@ -76,6 +79,9 @@ router.register(r"property-inquiries", PropertyInquiryViewSet, basename="propert
 router.register(r"contact-messages", ContactMessageViewSet, basename="contact-message")
 router.register(r"property-requests", PropertyRequestViewSet, basename="property-request")
 router.register(r"advertiser-leads", AdvertiserLeadViewSet, basename="advertiser-lead")
+router.register(r"property-contact-clicks", PropertyContactClickViewSet, basename="property-contact-click")
+router.register(r"rejected-submissions", RejectedSubmissionViewSet, basename="rejected-submission")
+router.register(r"dispatches", DispatchViewSet, basename="dispatch")
 router.register(r"xml-import-runs", XmlImportRunViewSet, basename="xml-import-run")
 router.register(r"scheduled-task-runs", ScheduledTaskRunViewSet, basename="scheduled-task-run")
 router.register(r"public-cache", PublicCacheViewSet, basename="public-cache")

@@ -8,6 +8,7 @@ from core.modules.blocked_sender.view import BlockedSenderViewSet
 from core.modules.blog_post.view import BlogPostViewSet
 from core.modules.city.view import CityViewSet
 from core.modules.contact_message.view import ContactMessageViewSet
+from core.modules.dispatch.view import DispatchViewSet
 from core.modules.feature.view import FeatureViewSet
 from core.modules.integrator.view import IntegratorViewSet
 from core.modules.neighborhood.view import NeighborhoodViewSet
@@ -16,11 +17,13 @@ from core.modules.portal.view import PortalViewSet
 from core.modules.portal_menu_item.view import PortalMenuItemViewSet
 from core.modules.profile.view import ProfileViewSet
 from core.modules.property.view import PropertyViewSet
+from core.modules.property_contact_click.view import PropertyContactClickViewSet
 from core.modules.property_inquiry.view import PropertyInquiryViewSet
 from core.modules.property_request.view import PropertyRequestViewSet
 from core.modules.property_type.view import PropertyTypeViewSet
 from core.modules.public_cache.view import PublicCacheViewSet
 from core.modules.rejected_property.view import RejectedPropertyViewSet
+from core.modules.rejected_submission.view import RejectedSubmissionViewSet
 from core.modules.scheduled_task_run.view import ScheduledTaskRunViewSet
 from core.modules.state.view import StateViewSet
 from core.modules.tip.view import TipViewSet
@@ -39,6 +42,7 @@ __all__ = [
     "BlogPostViewSet",
     "CityViewSet",
     "ContactMessageViewSet",
+    "DispatchViewSet",
     "FeatureViewSet",
     "IntegratorViewSet",
     "NeighborhoodViewSet",
@@ -46,12 +50,14 @@ __all__ = [
     "PortalMenuItemViewSet",
     "PortalViewSet",
     "ProfileViewSet",
+    "PropertyContactClickViewSet",
     "PropertyInquiryViewSet",
     "PropertyRequestViewSet",
     "PropertyTypeViewSet",
     "PropertyViewSet",
     "PublicAssetViewSet",
     "RejectedPropertyViewSet",
+    "RejectedSubmissionViewSet",
     "PublicCacheViewSet",
     "ScheduledTaskRunViewSet",
     "StateViewSet",

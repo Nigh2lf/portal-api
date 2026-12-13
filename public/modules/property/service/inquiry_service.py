@@ -1,12 +1,11 @@
 from rest_framework.exceptions import ValidationError
 
 from core.models import Portal, PropertyInquiry
-from core.services.background_tasks import run_after_commit
+from core.services.dispatch_log import dispatch_after_commit
 from core.services.portal_emails import send_property_inquiry_email
 from core.services.services_vista import forward_inquiry_to_vista
-from public.services.recaptcha import ensure_human
 from public.services.scope import visible_properties
-from public.services.sender import ensure_sender_allowed
+from public.services.submission import guard_submission
 
 RECAPTCHA_ACTION = "contatar"
 
@@ -32,8 +31,15 @@ class InquiryService:
         prop = visible_properties(self.portal).select_related("advertiser").filter(pk=data["property"]).first()
         if prop is None:
             raise ValidationError({"property": ["Imóvel não encontrado."]})
-        ensure_sender_allowed(data["email"], self.ip)
-        ensure_human(data.get("recaptcha_token"), self.ip, RECAPTCHA_ACTION)
+        referer = (referer or "")[:2000]
+        verdict = guard_submission(
+            portal=self.portal,
+            form="inquiry",
+            data=data,
+            origin={"ip_address": self.ip, "referer": referer, "is_mobile": is_mobile},
+            recaptcha_action=RECAPTCHA_ACTION,
+            reference_code=prop.reference_code,
+        )
         inquiry = PropertyInquiry.objects.create(
             advertiser=prop.advertiser,
             property=prop,
@@ -45,9 +51,11 @@ class InquiryService:
             message=data["message"],
             contact_preferences=data.get("contact_preferences", []),
             ip_address=self.ip,
-            referer=(referer or "")[:2000],
+            referer=referer,
             is_mobile=is_mobile,
+            recaptcha_status=verdict.status,
+            recaptcha_score=verdict.score,
         )
-        run_after_commit(send_property_inquiry_email, inquiry.pk)
-        run_after_commit(forward_inquiry_to_vista, inquiry.pk)
+        dispatch_after_commit(send_property_inquiry_email, inquiry.pk)
+        dispatch_after_commit(forward_inquiry_to_vista, inquiry.pk)
         return inquiry

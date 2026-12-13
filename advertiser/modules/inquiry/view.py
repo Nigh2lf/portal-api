@@ -37,7 +37,7 @@ class AdvertiserInquiryViewSet(CurrentAdvertiserMixin, BaseModelViewSet):
     ordering = ("-created_at",)
 
     def get_queryset(self):
-        return PropertyInquiry.objects.filter(advertiser=self.advertiser).select_related(
+        return PropertyInquiry.objects.alive().filter(advertiser=self.advertiser).select_related(
             "property", "portal"
         )
 

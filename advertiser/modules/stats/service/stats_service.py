@@ -186,12 +186,12 @@ class AdvertiserStatsService:
         return queryset.filter(channel=channel) if channel else queryset
 
     def _inquiries(self):
-        return PropertyInquiry.objects.filter(advertiser=self.advertiser)
+        return PropertyInquiry.objects.alive().filter(advertiser=self.advertiser)
 
     def _requests(self):
         if not self.advertiser.receives_property_requests:
             return PropertyRequest.objects.none()
-        return PropertyRequest.objects.filter(
+        return PropertyRequest.objects.alive().filter(
             is_partner_broadcast=True, portal_id=self.advertiser.portal_id
         )
 

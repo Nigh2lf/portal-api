@@ -31,13 +31,9 @@ from public.services.scope import (
     visible_properties,
     with_card_data,
 )
-from public.services.sender import client_ip
+from public.services.sender import client_ip, is_mobile
 
 MAX_IDS = 100
-
-
-def is_mobile(request):
-    return "Mobile" in (request.META.get("HTTP_USER_AGENT") or "")
 
 
 class PublicPropertyViewSet(BaseViewSet):

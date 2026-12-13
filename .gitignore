@@ -55,6 +55,7 @@ Thumbs.db
 
 # Environments
 .env
+.env_prod
 env/
 venv/
 ENV/

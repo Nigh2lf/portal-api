@@ -11,6 +11,19 @@ def client_ip(request):
     return (forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR")) or None
 
 
+def is_mobile(request):
+    return "Mobile" in (request.META.get("HTTP_USER_AGENT") or "")
+
+
+def request_origin(request) -> dict:
+    """IP, página de origem e dispositivo do visitante, para gravar no lead."""
+    return {
+        "ip_address": client_ip(request),
+        "referer": (request.META.get("HTTP_REFERER") or "")[:2000],
+        "is_mobile": is_mobile(request),
+    }
+
+
 def is_sender_blocked(email, ip):
     """Verifica se o e-mail ou o IP constam em `BlockedSender` ativo."""
     cond = Q()

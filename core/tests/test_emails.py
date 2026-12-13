@@ -4,7 +4,7 @@ from core.services.email import BrevoEmailService, EmailMessage, NullEmailServic
 def test_sem_chave_usa_servico_nulo(settings):
     settings.BREVO_API_KEY = ""
     assert isinstance(get_email_service(), NullEmailService)
-    assert get_email_service().send_html(to_email="a@a.com", subject="x", html_content="<p>x</p>") is False
+    assert get_email_service().send_html(to_email="a@a.com", subject="x", html_content="<p>x</p>").ok is False
 
 
 def test_com_chave_usa_brevo(settings):
@@ -24,4 +24,4 @@ def test_com_chave_usa_brevo(settings):
 def test_brevo_falha_nao_levanta(mocker):
     service = BrevoEmailService(api_key="k", sender_name="P", sender_email="p@p.com")
     mocker.patch("core.services.email.brevo.urllib.request.urlopen", side_effect=OSError("down"))
-    assert service.send(EmailMessage(to_email="a@a.com", subject="x", html_content="x")) is False
+    assert service.send(EmailMessage(to_email="a@a.com", subject="x", html_content="x")).ok is False

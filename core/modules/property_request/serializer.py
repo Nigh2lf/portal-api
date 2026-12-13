@@ -53,6 +53,7 @@ class PropertyRequestDetailSerializer(serializers.ModelSerializer):
     neighborhood_name = serializers.CharField(
         source="neighborhood.name", read_only=True, allow_null=True
     )
+    deleted_by_email = serializers.CharField(source="deleted_by.email", read_only=True, allow_null=True)
 
     class Meta:
         model = PropertyRequest
@@ -79,6 +80,12 @@ class PropertyRequestDetailSerializer(serializers.ModelSerializer):
             "is_in_condominium",
             "is_partner_broadcast",
             "ip_address",
+            "referer",
+            "is_mobile",
+            "recaptcha_status",
+            "recaptcha_score",
+            "deleted_at",
+            "deleted_by_email",
             "legacy_id",
             "created_at",
             "updated_at",

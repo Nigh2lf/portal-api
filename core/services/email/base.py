@@ -22,11 +22,23 @@ class EmailMessage:
     sender_email: str = ""
 
 
+@dataclass
+class SendResult:
+    """Resultado de um envio; vale como booleano (``if result``)."""
+
+    ok: bool
+    message_id: str = ""
+    error: str = ""
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+
 class EmailService(ABC):
-    """Contrato de envio: implementações nunca levantam; devolvem True/False e logam."""
+    """Contrato de envio: implementações nunca levantam; devolvem o resultado e logam."""
 
     @abstractmethod
-    def send(self, message: EmailMessage) -> bool:
+    def send(self, message: EmailMessage) -> SendResult:
         """
         Envia a mensagem
 
@@ -34,7 +46,7 @@ class EmailService(ABC):
             message: destinatário, assunto e conteúdo
 
         Returns:
-            True se o provedor aceitou o envio
+            SendResult: aceito ou não pelo provedor, com o id da mensagem ou o erro
         """
 
     def send_html(
@@ -49,7 +61,7 @@ class EmailService(ABC):
         cc: list[str] | None = None,
         sender_name: str = "",
         sender_email: str = "",
-    ) -> bool:
+    ) -> SendResult:
         return self.send(
             EmailMessage(
                 to_email=to_email,
@@ -68,6 +80,6 @@ class EmailService(ABC):
 class NullEmailService(EmailService):
     """Usado sem chave configurada (dev/testes): não envia, só registra no log."""
 
-    def send(self, message: EmailMessage) -> bool:
+    def send(self, message: EmailMessage) -> SendResult:
         logger.warning("E-mail não enviado (provedor não configurado): para=%s assunto=%s", message.to_email, message.subject)
-        return False
+        return SendResult(False, error="Provedor de e-mail não configurado (BREVO_API_KEY vazia).")

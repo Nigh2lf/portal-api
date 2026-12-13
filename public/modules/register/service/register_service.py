@@ -7,7 +7,7 @@ from rest_framework import serializers
 from core.models import Advertiser, Plan, Portal, User
 from core.modules.auth.serializer import LoginSerializer
 from core.services.advertiser_access import grant_advertiser_access
-from core.services.background_tasks import run_after_commit
+from core.services.dispatch_log import dispatch_after_commit
 from core.services.portal_emails import send_advertiser_welcome_emails
 from core.services.slug import unique_slug
 from public.services.recaptcha import ensure_human
@@ -73,7 +73,7 @@ class RegisterService:
             receives_property_requests=plan.receives_property_requests,
             created_by=user,
         )
-        run_after_commit(send_advertiser_welcome_emails, advertiser.pk)
+        dispatch_after_commit(send_advertiser_welcome_emails, advertiser.pk)
         return advertiser, LoginSerializer.get_token(user)
 
     @staticmethod
