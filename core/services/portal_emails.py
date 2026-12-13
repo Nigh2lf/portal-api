@@ -108,8 +108,8 @@ def _send(
 def _money(value) -> str:
     if value is None:
         return ""
-    inteiro, _, centavos = f"{value:,.2f}".partition(".")
-    return f"R$ {inteiro.replace(',', '.')},{centavos}"
+    integer, _, cents = f"{value:,.2f}".partition(".")
+    return f"R$ {integer.replace(',', '.')},{cents}"
 
 
 def _row(label, value):
@@ -169,8 +169,8 @@ def send_contact_message_email(message_id, run: DispatchRun | None = None) -> in
 
 
 def _property_request_rows(request):
-    faixa = " a ".join(v for v in (_money(request.min_price), _money(request.max_price)) if v)
-    condominio = {True: "Dentro de condomínio", False: "Fora de condomínio"}.get(request.is_in_condominium, "")
+    bracket = " a ".join(v for v in (_money(request.min_price), _money(request.max_price)) if v)
+    condo = {True: "Dentro de condomínio", False: "Fora de condomínio"}.get(request.is_in_condominium, "")
     return _rows(
         _row("Nome", request.name),
         _row("E-mail", request.email),
@@ -179,8 +179,8 @@ def _property_request_rows(request):
         _row("Tipo", request.property_type.name if request.property_type_id else ""),
         _row("Cidade", request.city.name if request.city_id else ""),
         _row("Bairro", request.neighborhood.name if request.neighborhood_id else ""),
-        _row("Faixa de valor", faixa),
-        _row("Condomínio", condominio),
+        _row("Faixa de valor", bracket),
+        _row("Condomínio", condo),
         _row("Recurso", request.get_funding_display() if request.funding else ""),
     )
 

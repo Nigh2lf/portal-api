@@ -7,7 +7,7 @@ from core.models import PostalCode
 from core.services import lookup_cep, normalize_cep
 
 
-def _resposta(payload):
+def _response(payload):
     class _Resp(io.BytesIO):
         status = 200
 
@@ -27,9 +27,9 @@ def test_normalize_cep():
 
 
 @pytest.mark.django_db
-def test_lookup_cep_consulta_viacep_e_grava_cache(mocker):
+def test_lookup_cep_queries_viacep_and_caches(mocker):
     viacep = {"cep": "01001-000", "logradouro": "Praça da Sé", "bairro": "Sé", "localidade": "São Paulo", "uf": "SP", "ibge": "3550308"}
-    urlopen = mocker.patch("core.services.services_cep.urllib.request.urlopen", return_value=_resposta(viacep))
+    urlopen = mocker.patch("core.services.services_cep.urllib.request.urlopen", return_value=_response(viacep))
 
     data, error = lookup_cep("01001-000")
 
@@ -43,15 +43,15 @@ def test_lookup_cep_consulta_viacep_e_grava_cache(mocker):
 
 
 @pytest.mark.django_db
-def test_lookup_cep_inexistente(mocker):
-    mocker.patch("core.services.services_cep.urllib.request.urlopen", return_value=_resposta({"erro": True}))
+def test_lookup_cep_not_found(mocker):
+    mocker.patch("core.services.services_cep.urllib.request.urlopen", return_value=_response({"erro": True}))
     data, error = lookup_cep("99999999")
     assert data is None
     assert error.status == 404
     assert PostalCode.objects.get(cep="99999999").not_found is True
 
 
-def test_lookup_cep_invalido():
+def test_lookup_cep_invalid():
     data, error = lookup_cep("123")
     assert data is None
     assert error.status == 400

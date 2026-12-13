@@ -39,10 +39,10 @@ _pending = threading.local()
 
 
 def _flush():
-    itens = getattr(_pending, "items", None) or {}
+    items = getattr(_pending, "items", None) or {}
     _pending.items = {}
-    for (scopes, portal), detalhes in itens.items():
-        public_cache.invalidate(list(scopes) if scopes else None, portal, sorted(detalhes) or None)
+    for (scopes, portal), details in items.items():
+        public_cache.invalidate(list(scopes) if scopes else None, portal, sorted(details) or None)
 
 
 def _schedule(scopes=None, portal=None, items=()):
@@ -51,8 +51,8 @@ def _schedule(scopes=None, portal=None, items=()):
         return
     if not hasattr(_pending, "items"):
         _pending.items = {}
-    chave = (tuple(sorted(scopes)) if scopes else None, portal)
-    _pending.items.setdefault(chave, set()).update(i for i in items if i)
+    key = (tuple(sorted(scopes)) if scopes else None, portal)
+    _pending.items.setdefault(key, set()).update(i for i in items if i)
     transaction.on_commit(_flush)
 
 

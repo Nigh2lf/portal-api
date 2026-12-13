@@ -121,7 +121,7 @@ PORTAL_DEFAULTS = {
     },
 }
 
-MENU_PADRAO = [
+DEFAULT_MENU = [
     ("Início", "/"),
     ("Imóveis", "/imoveis"),
     ("Favoritos", "/favoritos"),
@@ -196,15 +196,15 @@ class Command(BaseCommand):
         if not cfg["host"]:
             raise CommandError("Banco legado não configurado: defina DB_PORTAL_ANTIGO_* no .env.")
         self.legacy = None
-        self.conectar_legado()
+        self.connect_legacy()
         if not options["client_id"] and not options["all"]:
             raise CommandError("Informe --client-id ou --all.")
         self.skip_photos = options["skip_photos"]
         self.skip_logos = options["skip_logos"]
         self.skip_properties = options["skip_properties"]
         self.stats = {}
-        self.totais = {"criados": 0, "atualizados": 0, "vinculados": 0, "pulados": 0, "fotos": 0}
-        senha = None
+        self.totals = {"criados": 0, "atualizados": 0, "vinculados": 0, "pulados": 0, "fotos": 0}
+        password = None
         advertiser = None
 
         # Gravações em lote não disparam sinais: no fim o cache público é limpo inteiro e o site avisado.
@@ -217,18 +217,18 @@ class Command(BaseCommand):
             self.import_plans()
             self.import_integrators()
             self.import_portals()
-            self.carregar_caches()
+            self.load_caches()
             if options["all"]:
                 self.import_all(options["from_client"], options["to_client"], options["limit"])
             else:
-                advertiser, senha = self.import_advertiser(options["client_id"], options["password"])
+                advertiser, password = self.import_advertiser(options["client_id"], options["password"])
                 if not self.skip_properties:
                     self.import_properties(advertiser, options["limit"])
 
         self.stats["imóveis (total)"] = (
-            f"{self.totais['criados']} criados, {self.totais['atualizados']} atualizados, "
-            f"{self.totais['vinculados']} já vindos do XML, {self.totais['pulados']} pulados, "
-            f"{self.totais['fotos']} links de foto novos"
+            f"{self.totals['criados']} criados, {self.totals['atualizados']} atualizados, "
+            f"{self.totals['vinculados']} já vindos do XML, {self.totals['pulados']} pulados, "
+            f"{self.totals['fotos']} links de foto novos"
         )
         site = cache.get("site")
         if site is None:
@@ -238,12 +238,12 @@ class Command(BaseCommand):
         else:
             self.stats["cache"] = f"API limpa; aviso ao site falhou: {site['error']}"
         self.stdout.write(self.style.SUCCESS("\nResumo:"))
-        for nome, valor in self.stats.items():
-            self.stdout.write(f"  {nome}: {valor}")
-        if senha and advertiser:
+        for name, value in self.stats.items():
+            self.stdout.write(f"  {name}: {value}")
+        if password and advertiser:
             self.stdout.write(
                 self.style.WARNING(
-                    f"\nUsuário do anunciante: {advertiser.email}  senha inicial: {senha}  (gravada no padrão MD5-upper do front)"
+                    f"\nUsuário do anunciante: {advertiser.email}  senha inicial: {password}  (gravada no padrão MD5-upper do front)"
                 )
             )
 
@@ -259,58 +259,58 @@ class Command(BaseCommand):
         ids = [r["Id_Cliente"] for r in self.rows("SELECT Id_Cliente FROM cliente WHERE Id_Cliente >= %s ORDER BY Id_Cliente", [from_client])]
         if to_client:
             ids = [i for i in ids if i <= to_client]
-        falhas = []
-        inicio = time.monotonic()
+        failures = []
+        start = time.monotonic()
         for n, cid in enumerate(ids, 1):
             t = time.monotonic()
-            antes = dict(self.totais)
+            before = dict(self.totals)
             try:
                 # O legado derruba conexões ociosas durante as gravações no banco novo; uma nova por cliente evita a espera.
-                self.conectar_legado()
-                advertiser, _ = self.import_advertiser(cid, None, mostrar_senha=False)
+                self.connect_legacy()
+                advertiser, _ = self.import_advertiser(cid, None, show_password=False)
                 if not self.skip_properties:
                     self.import_properties(advertiser, limit)
-                feitos = sum(self.totais[k] - antes[k] for k in ("criados", "atualizados", "vinculados"))
-                decorrido = time.monotonic() - inicio
-                restante = decorrido / n * (len(ids) - n)
+                done = sum(self.totals[k] - before[k] for k in ("criados", "atualizados", "vinculados"))
+                elapsed = time.monotonic() - start
+                remaining = elapsed / n * (len(ids) - n)
                 self.stdout.write(
-                    f"[{n}/{len(ids)}] cliente {cid} {advertiser.name[:40]}: {'só cadastro' if self.skip_properties else f'{feitos} imóveis'} em {time.monotonic() - t:.0f}s "
-                    f"(faltam ~{restante / 60:.0f} min)"
+                    f"[{n}/{len(ids)}] cliente {cid} {advertiser.name[:40]}: {'só cadastro' if self.skip_properties else f'{done} imóveis'} em {time.monotonic() - t:.0f}s "
+                    f"(faltam ~{remaining / 60:.0f} min)"
                 )
             except Exception as e:  # noqa: BLE001 - um cliente com problema não interrompe os demais
-                falhas.append((cid, str(e)[:200]))
+                failures.append((cid, str(e)[:200]))
                 self.stdout.write(self.style.ERROR(f"[{n}/{len(ids)}] cliente {cid}: FALHOU ({str(e)[:200]})"))
-        self.stats["clientes"] = f"{len(ids) - len(falhas)} importados, {len(falhas)} com falha"
-        for cid, erro in falhas:
-            self.stdout.write(self.style.ERROR(f"  falha no cliente {cid}: {erro}"))
+        self.stats["clientes"] = f"{len(ids) - len(failures)} importados, {len(failures)} com falha"
+        for cid, error in failures:
+            self.stdout.write(self.style.ERROR(f"  falha no cliente {cid}: {error}"))
 
-    def carregar_caches(self):
+    def load_caches(self):
         """Carrega uma vez o que a importação em lote consulta muito (características e slugs)."""
         self.features_cache = {(f.scope, f.name.strip().lower()): f for f in Feature.objects.all()}
-        self.slugs_imoveis = set(Property.objects.values_list("slug", flat=True))
-        self.tipos = {t.legacy_id: t for t in PropertyType.objects.exclude(legacy_id=None)}
-        self.cidades = {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
-        self.bairros = {b.legacy_id: b for b in Neighborhood.objects.exclude(legacy_id=None)}
+        self.property_slugs = set(Property.objects.values_list("slug", flat=True))
+        self.property_types = {t.legacy_id: t for t in PropertyType.objects.exclude(legacy_id=None)}
+        self.cities = {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
+        self.neighborhoods = {b.legacy_id: b for b in Neighborhood.objects.exclude(legacy_id=None)}
 
-    def slug_imovel(self, texto):
-        base = slugify(texto)[:220] or "imovel"
+    def property_slug(self, text):
+        base = slugify(text)[:220] or "imovel"
         slug, n = base, 2
-        while slug in self.slugs_imoveis:
-            sufixo = f"-{n}"
-            slug = f"{base[: 220 - len(sufixo)]}{sufixo}"
+        while slug in self.property_slugs:
+            suffix = f"-{n}"
+            slug = f"{base[: 220 - len(suffix)]}{suffix}"
             n += 1
-        self.slugs_imoveis.add(slug)
+        self.property_slugs.add(slug)
         return slug
 
-    def conectar_legado(self):
+    def connect_legacy(self):
         import MySQLdb
 
         cfg = settings.LEGACY_DB
         if self.legacy is not None:
             with contextlib.suppress(Exception):
                 self.legacy.close()
-        ultimo_erro = None
-        for tentativa in range(1, 6):
+        last_error = None
+        for attempt in range(1, 6):
             try:
                 self.legacy = MySQLdb.connect(
                     host=cfg["host"],
@@ -326,16 +326,16 @@ class Command(BaseCommand):
                 )
                 return
             except MySQLdb.OperationalError as e:
-                ultimo_erro = e
-                self.log(self.style.WARNING(f"Legado indisponível ({e}); nova tentativa em {10 * tentativa}s"))
-                time.sleep(10 * tentativa)
-        raise CommandError(f"Não foi possível conectar ao banco legado: {ultimo_erro}")
+                last_error = e
+                self.log(self.style.WARNING(f"Legado indisponível ({e}); nova tentativa em {10 * attempt}s"))
+                time.sleep(10 * attempt)
+        raise CommandError(f"Não foi possível conectar ao banco legado: {last_error}")
 
     def rows(self, sql, params=None):
         """Consulta o legado; reconecta e tenta de novo se o servidor derrubar a conexão."""
         import MySQLdb
 
-        for tentativa in (1, 2, 3):
+        for attempt in (1, 2, 3):
             try:
                 self.legacy.ping(True)
                 cur = self.legacy.cursor()
@@ -346,11 +346,11 @@ class Command(BaseCommand):
                 finally:
                     cur.close()
             except (MySQLdb.OperationalError, MySQLdb.InterfaceError) as e:
-                if tentativa == 3:
+                if attempt == 3:
                     raise
                 self.log(self.style.WARNING(f"Conexão com o legado caiu ({e}); reconectando..."))
-                time.sleep(2 * tentativa)
-                self.conectar_legado()
+                time.sleep(2 * attempt)
+                self.connect_legacy()
         return []
 
     def log(self, msg):
@@ -358,14 +358,14 @@ class Command(BaseCommand):
 
     # -------------------------------------------------------------- catálogos
     def import_states(self):
-        criados = 0
+        created_count = 0
         for r in self.rows("SELECT Id_UF, Descricao FROM UF"):
             _, created = State.objects.get_or_create(code=r["Id_UF"].upper(), defaults={"name": r["Descricao"]})
-            criados += created
-        self.stats["states"] = f"{criados} criados"
+            created_count += created
+        self.stats["states"] = f"{created_count} criados"
 
     def import_cities(self):
-        criados = 0
+        created_count = 0
         for r in self.rows("SELECT Id_Cidade, Descricao, Id_UF, Regras FROM cidade"):
             state = State.objects.get(code=(r["Id_UF"] or "RJ").upper())
             city = City.objects.filter(legacy_id=r["Id_Cidade"]).first()
@@ -379,131 +379,131 @@ class Command(BaseCommand):
                     slug=unique_slug(City, r["Descricao"], max_length=120, scope={"state": state}),
                     import_aliases=split_list(r["Regras"]),
                 )
-                criados += 1
+                created_count += 1
             elif city.legacy_id is None:
                 city.legacy_id = r["Id_Cidade"]
                 city.save(update_fields=["legacy_id"])
-        self.stats["cities"] = f"{criados} criadas"
+        self.stats["cities"] = f"{created_count} criadas"
 
     def import_neighborhoods(self):
         """Bairros em lote: resolve tudo em memória e grava com bulk_create (banco remoto)."""
-        cidades = {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
-        existentes = list(Neighborhood.objects.select_related("city").only("id", "legacy_id", "name", "slug", "city_id"))
-        por_legacy = {n.legacy_id for n in existentes if n.legacy_id}
-        por_nome = {(n.city_id, n.name.lower()): n for n in existentes}
-        slugs_por_cidade = {}
-        for n in existentes:
-            slugs_por_cidade.setdefault(n.city_id, set()).add(n.slug)
+        cities = {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
+        existing_items = list(Neighborhood.objects.select_related("city").only("id", "legacy_id", "name", "slug", "city_id"))
+        by_legacy = {n.legacy_id for n in existing_items if n.legacy_id}
+        by_name = {(n.city_id, n.name.lower()): n for n in existing_items}
+        slugs_by_city = {}
+        for n in existing_items:
+            slugs_by_city.setdefault(n.city_id, set()).add(n.slug)
 
-        novos, religados = [], []
+        new_items, relinked = [], []
         for r in self.rows("SELECT Id_Bairro, Id_Cidade, Descricao, Regras FROM bairro"):
-            city = cidades.get(r["Id_Cidade"])
-            nome = (r["Descricao"] or "").strip()
-            if city is None or not nome or r["Id_Bairro"] in por_legacy:
+            city = cities.get(r["Id_Cidade"])
+            name = (r["Descricao"] or "").strip()
+            if city is None or not name or r["Id_Bairro"] in by_legacy:
                 continue
-            existente = por_nome.get((city.id, nome.lower()))
-            if existente:
-                existente.legacy_id = r["Id_Bairro"]
-                religados.append(existente)
-                por_legacy.add(r["Id_Bairro"])
+            existing = by_name.get((city.id, name.lower()))
+            if existing:
+                existing.legacy_id = r["Id_Bairro"]
+                relinked.append(existing)
+                by_legacy.add(r["Id_Bairro"])
                 continue
-            usados = slugs_por_cidade.setdefault(city.id, set())
-            base = slugify(nome)[:120] or "bairro"
+            used = slugs_by_city.setdefault(city.id, set())
+            base = slugify(name)[:120] or "bairro"
             slug, k = base, 2
-            while slug in usados:
-                sufixo = f"-{k}"
-                slug = f"{base[: 120 - len(sufixo)]}{sufixo}"
+            while slug in used:
+                suffix = f"-{k}"
+                slug = f"{base[: 120 - len(suffix)]}{suffix}"
                 k += 1
-            usados.add(slug)
-            novos.append(Neighborhood(legacy_id=r["Id_Bairro"], city=city, name=nome, slug=slug, import_aliases=split_list(r["Regras"])))
-            por_nome[(city.id, nome.lower())] = novos[-1]
-            por_legacy.add(r["Id_Bairro"])
+            used.add(slug)
+            new_items.append(Neighborhood(legacy_id=r["Id_Bairro"], city=city, name=name, slug=slug, import_aliases=split_list(r["Regras"])))
+            by_name[(city.id, name.lower())] = new_items[-1]
+            by_legacy.add(r["Id_Bairro"])
 
-        Neighborhood.objects.bulk_create(novos, batch_size=200)
-        if religados:
-            Neighborhood.objects.bulk_update(religados, ["legacy_id"], batch_size=200)
-        self.stats["neighborhoods"] = f"{len(novos)} criados, {len(religados)} religados"
+        Neighborhood.objects.bulk_create(new_items, batch_size=200)
+        if relinked:
+            Neighborhood.objects.bulk_update(relinked, ["legacy_id"], batch_size=200)
+        self.stats["neighborhoods"] = f"{len(new_items)} criados, {len(relinked)} religados"
 
     def import_property_types(self):
-        criados = 0
-        residenciais = {"Casa", "Apartamento", "Cobertura", "Flat", "Fazenda / Sítio", "Chácara", "Kitnet / Conjugado", "Studio"}
+        created_count = 0
+        residential = {"Casa", "Apartamento", "Cobertura", "Flat", "Fazenda / Sítio", "Chácara", "Kitnet / Conjugado", "Studio"}
         for i, r in enumerate(self.rows("SELECT Id_ImovelTipo, Descricao, Regras, Tipo_MercadoLivre FROM imoveltipo ORDER BY Id_ImovelTipo")):
-            nome = (r["Descricao"] or "").strip() or f"Tipo {r['Id_ImovelTipo']}"
+            name = (r["Descricao"] or "").strip() or f"Tipo {r['Id_ImovelTipo']}"
             if PropertyType.objects.filter(legacy_id=r["Id_ImovelTipo"]).exists():
                 continue
-            existente = PropertyType.objects.filter(name=nome).first()
-            if existente:
-                existente.legacy_id = r["Id_ImovelTipo"]
-                existente.save(update_fields=["legacy_id"])
+            existing = PropertyType.objects.filter(name=name).first()
+            if existing:
+                existing.legacy_id = r["Id_ImovelTipo"]
+                existing.save(update_fields=["legacy_id"])
                 continue
             PropertyType.objects.create(
                 legacy_id=r["Id_ImovelTipo"],
-                name=nome,
-                slug=unique_slug(PropertyType, nome, max_length=60),
+                name=name,
+                slug=unique_slug(PropertyType, name, max_length=60),
                 import_aliases=split_list(r["Regras"]),
                 mercadolivre_category=r["Tipo_MercadoLivre"] or "",
-                is_residential=nome in residenciais,
+                is_residential=name in residential,
                 sort_order=i,
             )
-            criados += 1
-        self.stats["property_types"] = f"{criados} criados"
+            created_count += 1
+        self.stats["property_types"] = f"{created_count} criados"
 
     def import_features(self):
-        criados = 0
-        fontes = (
+        created_count = 0
+        sources = (
             ("SELECT Id_ImovelInfra AS id, Descricao FROM imovelinfra", Feature.Scope.PROPERTY),
             ("SELECT Id_ImovelInfraCondominio AS id, Descricao FROM imovelinfracondominio", Feature.Scope.CONDOMINIUM),
         )
-        for sql, scope in fontes:
+        for sql, scope in sources:
             for i, r in enumerate(self.rows(sql)):
-                nome = (r["Descricao"] or "").strip()
-                if not nome:
+                name = (r["Descricao"] or "").strip()
+                if not name:
                     continue
-                feature = self.feature_por_nome(scope, nome, create=False)
+                feature = self.feature_by_name(scope, name, create=False)
                 if feature is None:
-                    self.criar_feature(scope, nome, legacy_id=r["id"], sort_order=i)
-                    criados += 1
+                    self.create_feature(scope, name, legacy_id=r["id"], sort_order=i)
+                    created_count += 1
                 elif feature.legacy_id is None:
                     feature.legacy_id = r["id"]
                     feature.save(update_fields=["legacy_id"])
-        self.stats["features"] = f"{criados} criadas"
+        self.stats["features"] = f"{created_count} criadas"
 
-    def feature_por_nome(self, scope, nome, create=True):
-        chave = (scope, nome.strip().lower())
+    def feature_by_name(self, scope, name, create=True):
+        key = (scope, name.strip().lower())
         cache = getattr(self, "features_cache", None)
-        if cache is not None and chave in cache:
-            return cache[chave]
-        feature = Feature.objects.filter(scope=scope, name__iexact=nome.strip()).first()
+        if cache is not None and key in cache:
+            return cache[key]
+        feature = Feature.objects.filter(scope=scope, name__iexact=name.strip()).first()
         if feature is None and create:
-            feature = self.criar_feature(scope, nome.strip())
+            feature = self.create_feature(scope, name.strip())
         if cache is not None and feature is not None:
-            cache[chave] = feature
+            cache[key] = feature
         return feature
 
-    def criar_feature(self, scope, nome, legacy_id=None, sort_order=99):
+    def create_feature(self, scope, name, legacy_id=None, sort_order=99):
         return Feature.objects.create(
             legacy_id=legacy_id,
             scope=scope,
-            name=nome,
-            slug=unique_slug(Feature, nome, max_length=100, scope={"scope": scope}),
+            name=name,
+            slug=unique_slug(Feature, name, max_length=100, scope={"scope": scope}),
             sort_order=sort_order,
         )
 
     def import_plans(self):
-        criados = 0
+        created_count = 0
         for i, r in enumerate(self.rows("SELECT * FROM Produto ORDER BY Id_Produto")):
             if Plan.objects.filter(legacy_id=r["Id_Produto"]).exists():
                 continue
-            nome = (r["Nome"] or "").strip().title().replace("Gratis", "Grátis")
-            existente = Plan.objects.filter(legacy_id=None, name__iexact=nome).first()
-            if existente:
-                existente.legacy_id = r["Id_Produto"]
-                existente.save(update_fields=["legacy_id"])
+            name = (r["Nome"] or "").strip().title().replace("Gratis", "Grátis")
+            existing = Plan.objects.filter(legacy_id=None, name__iexact=name).first()
+            if existing:
+                existing.legacy_id = r["Id_Produto"]
+                existing.save(update_fields=["legacy_id"])
                 continue
             Plan.objects.create(
                 legacy_id=r["Id_Produto"],
-                name=nome,
-                slug=unique_slug(Plan, f"{nome} {r['Id_Produto']}" if r["Id_Produto"] == 2 else nome, max_length=60),
+                name=name,
+                slug=unique_slug(Plan, f"{name} {r['Id_Produto']}" if r["Id_Produto"] == 2 else name, max_length=60),
                 monthly_price=Decimal(to_int(r["Preco"])),
                 property_limit=to_int(r["Imoveis"]),
                 photo_limit=to_int(r["Fotos"]),
@@ -516,31 +516,31 @@ class Command(BaseCommand):
                 is_active=r["Id_Produto"] != 2,
                 sort_order=i,
             )
-            criados += 1
-        self.stats["plans"] = f"{criados} criados"
+            created_count += 1
+        self.stats["plans"] = f"{created_count} criados"
 
     def import_integrators(self):
-        criados = 0
+        created_count = 0
         for r in self.rows("SELECT Id_Integrador, Descricao FROM Integrador"):
             if Integrator.objects.filter(legacy_id=r["Id_Integrador"]).exists():
                 continue
-            nome = (r["Descricao"] or f"Integrador {r['Id_Integrador']}").strip()
-            Integrator.objects.create(legacy_id=r["Id_Integrador"], name=nome, slug=unique_slug(Integrator, nome, max_length=60))
-            criados += 1
-        self.stats["integrators"] = f"{criados} criados"
+            name = (r["Descricao"] or f"Integrador {r['Id_Integrador']}").strip()
+            Integrator.objects.create(legacy_id=r["Id_Integrador"], name=name, slug=unique_slug(Integrator, name, max_length=60))
+            created_count += 1
+        self.stats["integrators"] = f"{created_count} criados"
 
     # ---------------------------------------------------------------- portais
     def import_portals(self):
-        criados = 0
-        cidades = {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
-        linhas = self.rows("SELECT Id_Portal, Id_PortalCombinado, Portal, Site, Email, Cidades FROM Portal ORDER BY Id_Portal")
-        combinados = {}
-        for r in linhas:
+        created_count = 0
+        cities = {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
+        rows = self.rows("SELECT Id_Portal, Id_PortalCombinado, Portal, Site, Email, Cidades FROM Portal ORDER BY Id_Portal")
+        combined = {}
+        for r in rows:
             defaults = PORTAL_DEFAULTS.get(r["Id_Portal"], {})
-            dominio = re.sub(r"^https?://", "", (r["Site"] or "").strip()).strip("/")
+            domain = re.sub(r"^https?://", "", (r["Site"] or "").strip()).strip("/")
             portal = Portal.objects.filter(legacy_id=r["Id_Portal"]).first() or Portal.objects.filter(slug=defaults.get("slug", "")).first()
-            ids_cidades = [to_int(x) for x in str(r["Cidades"] or "").split(",") if x.strip()]
-            main_city = cidades.get(defaults.get("main_city")) or cidades.get(ids_cidades[0] if ids_cidades else None)
+            city_ids = [to_int(x) for x in str(r["Cidades"] or "").split(",") if x.strip()]
+            main_city = cities.get(defaults.get("main_city")) or cities.get(city_ids[0] if city_ids else None)
             if main_city is None:
                 raise CommandError(f"Portal {r['Portal']}: cidade principal não encontrada.")
             if portal is None:
@@ -548,8 +548,8 @@ class Command(BaseCommand):
                     legacy_id=r["Id_Portal"],
                     slug=defaults.get("slug") or slugify(r["Portal"]),
                     name=r["Portal"],
-                    domain=dominio or f"{slugify(r['Portal'])}.com.br",
-                    extra_domains=[dominio.replace("www.", "")] if dominio.startswith("www.") else [],
+                    domain=domain or f"{slugify(r['Portal'])}.com.br",
+                    extra_domains=[domain.replace("www.", "")] if domain.startswith("www.") else [],
                     main_city=main_city,
                     show_city_filter=defaults.get("show_city_filter", False),
                     email=r["Email"] or "",
@@ -567,44 +567,44 @@ class Command(BaseCommand):
                     primary_color=defaults.get("primary_color", ""),
                     secondary_color=defaults.get("secondary_color", ""),
                 )
-                criados += 1
-                for ordem, (label, path) in enumerate(MENU_PADRAO):
-                    PortalMenuItem.objects.create(portal=portal, label=label, path=path, sort_order=ordem)
+                created_count += 1
+                for order, (label, path) in enumerate(DEFAULT_MENU):
+                    PortalMenuItem.objects.create(portal=portal, label=label, path=path, sort_order=order)
             elif portal.legacy_id is None:
                 portal.legacy_id = r["Id_Portal"]
                 portal.save(update_fields=["legacy_id"])
-            for ordem, cid in enumerate(ids_cidades):
-                if cid in cidades:
-                    PortalCity.objects.get_or_create(portal=portal, city=cidades[cid], defaults={"sort_order": ordem})
-            combinados[portal] = [to_int(x) for x in str(r["Id_PortalCombinado"] or "").split(",") if x.strip()]
-        portais = {p.legacy_id: p for p in Portal.objects.exclude(legacy_id=None)}
-        for portal, ids in combinados.items():
-            outros = [portais[i] for i in ids if i in portais and portais[i].pk != portal.pk]
-            if outros:
-                portal.combined_portals.set(outros)
-        self.stats["portals"] = f"{criados} criados"
+            for order, cid in enumerate(city_ids):
+                if cid in cities:
+                    PortalCity.objects.get_or_create(portal=portal, city=cities[cid], defaults={"sort_order": order})
+            combined[portal] = [to_int(x) for x in str(r["Id_PortalCombinado"] or "").split(",") if x.strip()]
+        portals = {p.legacy_id: p for p in Portal.objects.exclude(legacy_id=None)}
+        for portal, ids in combined.items():
+            others = [portals[i] for i in ids if i in portals and portals[i].pk != portal.pk]
+            if others:
+                portal.combined_portals.set(others)
+        self.stats["portals"] = f"{created_count} criados"
 
     # ------------------------------------------------------------- anunciante
-    def import_advertiser(self, client_id, password, mostrar_senha=True):
-        linhas = self.rows("SELECT * FROM cliente WHERE Id_Cliente = %s", [client_id])
-        if not linhas:
+    def import_advertiser(self, client_id, password, show_password=True):
+        rows = self.rows("SELECT * FROM cliente WHERE Id_Cliente = %s", [client_id])
+        if not rows:
             raise CommandError(f"cliente {client_id} não encontrado no legado.")
-        r = linhas[0]
+        r = rows[0]
         portal = Portal.objects.filter(legacy_id=r["Id_Portal"]).first() or Portal.objects.get(legacy_id=1)
         plan = Plan.objects.filter(legacy_id=r["Id_Produto"]).first() or Plan.objects.get(legacy_id=1)
-        tipo = ADVERTISER_TYPES.get(to_int(r["TipoCliente"]), Advertiser.Type.AGENCY)
-        nome = (r["Nome"] or f"Anunciante {client_id}").strip()
+        kind = ADVERTISER_TYPES.get(to_int(r["TipoCliente"]), Advertiser.Type.AGENCY)
+        name = (r["Nome"] or f"Anunciante {client_id}").strip()
         email = (r["Email"] or f"anunciante{client_id}@sem-email.local").strip().lower()
-        senha_gerada = None
+        generated_password = None
 
         with transaction.atomic():
             advertiser = Advertiser.objects.filter(legacy_id=client_id).first()
             if advertiser is None:
-                advertiser = Advertiser(legacy_id=client_id, slug=unique_slug(Advertiser, nome, max_length=140))
+                advertiser = Advertiser(legacy_id=client_id, slug=unique_slug(Advertiser, name, max_length=140))
             advertiser.portal = portal
             advertiser.plan = plan
-            advertiser.type = tipo
-            advertiser.name = nome
+            advertiser.type = kind
+            advertiser.name = name
             advertiser.document = re.sub(r"\D", "", r["CNPJ"] or "")[:14]
             advertiser.email = email
             advertiser.phone = r["Telefone"] or ""
@@ -640,17 +640,17 @@ class Command(BaseCommand):
                     self.log(self.style.WARNING(f"  cliente {client_id}: e-mail {email} já pertence a outro anunciante; ficou sem usuário."))
                     user = None
                 elif user is None:
-                    senha_gerada = password or secrets.token_urlsafe(9)
-                    user = User(email=email, name=nome, role=User.Role.USER, is_active=True, email_verified=True)
-                    user.set_password(md5_upper(senha_gerada))
+                    generated_password = password or secrets.token_urlsafe(9)
+                    user = User(email=email, name=name, role=User.Role.USER, is_active=True, email_verified=True)
+                    user.set_password(md5_upper(generated_password))
                     user.save()
                 elif password:
-                    senha_gerada = password
+                    generated_password = password
                     user.set_password(md5_upper(password))
                     user.save(update_fields=["password"])
                 advertiser.user = user
             elif password:
-                senha_gerada = password
+                generated_password = password
                 advertiser.user.set_password(md5_upper(password))
                 advertiser.user.save(update_fields=["password"])
 
@@ -672,29 +672,29 @@ class Command(BaseCommand):
             integration.is_active = bool(integration.xml_url)
             integration.save()
 
-            cidades = getattr(self, "cidades", None) or {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
-            ja = set(AdvertiserCity.objects.filter(advertiser=advertiser).values_list("city_id", flat=True))
-            novas = []
+            cities = getattr(self, "cities", None) or {c.legacy_id: c for c in City.objects.exclude(legacy_id=None)}
+            already = set(AdvertiserCity.objects.filter(advertiser=advertiser).values_list("city_id", flat=True))
+            added = []
             for c in self.rows("SELECT Id_Cidade FROM clientecidadeportal WHERE Id_Cliente = %s", [client_id]):
-                city = cidades.get(c["Id_Cidade"])
-                if city and city.pk not in ja:
-                    novas.append(AdvertiserCity(advertiser=advertiser, city=city))
-                    ja.add(city.pk)
-            if novas:
-                AdvertiserCity.objects.bulk_create(novas, ignore_conflicts=True)
+                city = cities.get(c["Id_Cidade"])
+                if city and city.pk not in already:
+                    added.append(AdvertiserCity(advertiser=advertiser, city=city))
+                    already.add(city.pk)
+            if added:
+                AdvertiserCity.objects.bulk_create(added, ignore_conflicts=True)
 
         if r["Logo"] and not advertiser.logo and not getattr(self, "skip_logos", False):
-            conteudo = download(f"{LEGACY_FILES_BASE}LogoClientes/{r['Logo']}")
-            if conteudo:
-                advertiser.logo.save(f"{advertiser.slug}-{r['Logo']}", ContentFile(conteudo), save=True)
+            content = download(f"{LEGACY_FILES_BASE}LogoClientes/{r['Logo']}")
+            if content:
+                advertiser.logo.save(f"{advertiser.slug}-{r['Logo']}", ContentFile(content), save=True)
             else:
                 self.log(self.style.WARNING("Logo não baixado."))
 
         self.stats["advertiser"] = f"{advertiser.name} ({advertiser.email})"
-        return advertiser, (senha_gerada if mostrar_senha else None)
+        return advertiser, (generated_password if show_password else None)
 
     # ---------------------------------------------------------------- imóveis
-    CAMPOS_IMOVEL = (
+    PROPERTY_FIELDS = (
         "reference_code", "status", "is_active", "ad_type", "property_type", "city", "neighborhood",
         "neighborhood_name", "is_in_condominium", "bedrooms", "suites", "bathrooms", "parking_spaces",
         "built_area", "total_area", "description", "sale_price", "rent_price", "seasonal_rent_price",
@@ -709,60 +709,60 @@ class Command(BaseCommand):
             advertiser: anunciante já importado
             limit: máximo de imóveis (0 = todos)
         """
-        if not hasattr(self, "tipos"):
-            self.carregar_caches()
+        if not hasattr(self, "property_types"):
+            self.load_caches()
         sql = "SELECT * FROM imovel WHERE Id_Cliente = %s ORDER BY Id_Imovel"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        linhas = self.rows(sql, [advertiser.legacy_id])
-        if not linhas:
+        rows = self.rows(sql, [advertiser.legacy_id])
+        if not rows:
             self.stats["properties"] = "nenhum imóvel"
             return
-        atuais = list(Property.objects.filter(advertiser=advertiser))
-        existentes = {p.legacy_id: p for p in atuais if p.legacy_id is not None}
+        current = list(Property.objects.filter(advertiser=advertiser))
+        existing_items = {p.legacy_id: p for p in current if p.legacy_id is not None}
         # A chave única é (anunciante, código), sem diferenciar maiúsculas. Imóvel que a importação XML
         # já criou (sem legacy_id) é a fonte mais recente: fica como está e só recebe o legacy_id.
-        por_codigo = {p.reference_code.strip().lower(): p for p in atuais}
-        novos, alterados, datas, origem, vinculados = [], [], [], {}, []
-        pulados = repetidos = 0
-        vistos = set()
+        by_code = {p.reference_code.strip().lower(): p for p in current}
+        new_items, changed, dates, origin, linked = [], [], [], {}, []
+        skipped = duplicates = 0
+        seen = set()
 
-        for r in linhas:
-            tipo = self.tipos.get(to_int(r["Id_ImovelTipo"])) or self.tipos.get(20)
-            city = self.cidades.get(to_int(r["Id_Cidade"]))
-            if tipo is None or city is None:
-                pulados += 1
+        for r in rows:
+            kind = self.property_types.get(to_int(r["Id_ImovelTipo"])) or self.property_types.get(20)
+            city = self.cities.get(to_int(r["Id_Cidade"]))
+            if kind is None or city is None:
+                skipped += 1
                 continue
-            codigo = (r["ApelidoImovel"] or str(r["Id_Imovel"])).strip()[:45]
-            chave = codigo.lower()
-            if chave in vistos:
-                repetidos += 1  # mesmo código duas vezes no legado: fica o primeiro
+            code = (r["ApelidoImovel"] or str(r["Id_Imovel"])).strip()[:45]
+            key = code.lower()
+            if key in seen:
+                duplicates += 1  # mesmo código duas vezes no legado: fica o primeiro
                 continue
-            vistos.add(chave)
-            bairro = self.bairros.get(to_int(r["Id_Bairro"]))
-            prop = existentes.get(r["Id_Imovel"])
+            seen.add(key)
+            neighborhood = self.neighborhoods.get(to_int(r["Id_Bairro"]))
+            prop = existing_items.get(r["Id_Imovel"])
             if prop is None:
-                outro = por_codigo.get(chave)
-                if outro is not None:
-                    if outro.legacy_id is None:
-                        outro.legacy_id = r["Id_Imovel"]
-                        vinculados.append(outro)
+                other = by_code.get(key)
+                if other is not None:
+                    if other.legacy_id is None:
+                        other.legacy_id = r["Id_Imovel"]
+                        linked.append(other)
                     else:
-                        repetidos += 1  # código já pertence a outro imóvel do legado
+                        duplicates += 1  # código já pertence a outro imóvel do legado
                     continue
-            novo = prop is None
-            if novo:
+            created = prop is None
+            if created:
                 prop = Property(legacy_id=r["Id_Imovel"])
             prop.advertiser = advertiser
-            prop.reference_code = codigo
+            prop.reference_code = code
             prop.status = Property.Status.PUBLISHED
             prop.is_active = to_bool(r["Ativo"])
-            destaque = to_int(r["Destaque"])
-            prop.ad_type = Property.AdType.SUPER_FEATURED if destaque >= 2 else Property.AdType.FEATURED if destaque == 1 else Property.AdType.NORMAL
-            prop.property_type = tipo
+            featured = to_int(r["Destaque"])
+            prop.ad_type = Property.AdType.SUPER_FEATURED if featured >= 2 else Property.AdType.FEATURED if featured == 1 else Property.AdType.NORMAL
+            prop.property_type = kind
             prop.city = city
-            prop.neighborhood = bairro
-            prop.neighborhood_name = "" if bairro else (r["Bairro"] or "")
+            prop.neighborhood = neighborhood
+            prop.neighborhood_name = "" if neighborhood else (r["Bairro"] or "")
             prop.is_in_condominium = to_bool(r["DentroCondominio"])
             prop.bedrooms = to_int(r["Quarto"])
             prop.suites = to_int(r["Suite"])
@@ -775,99 +775,99 @@ class Command(BaseCommand):
             prop.rent_price = to_decimal(r["PrecoLocacao"])
             prop.seasonal_rent_price = to_decimal(r["PrecoLocacaoTemporada"])
             prop.photos_checksum = r["ImagemHashComparacao"] or ""
-            atualizado_em = to_datetime(r["DataAtualizacao"])
-            prop.imported_at = atualizado_em
-            prop.published_at = atualizado_em
+            updated_at = to_datetime(r["DataAtualizacao"])
+            prop.imported_at = updated_at
+            prop.published_at = updated_at
             prop.title = PropertyService.build_title(
                 {
                     "title": None,
                     "slug": None,
                     "reference_code": prop.reference_code,
-                    "property_type": tipo,
+                    "property_type": kind,
                     "city": city,
-                    "neighborhood": bairro,
+                    "neighborhood": neighborhood,
                     "neighborhood_name": prop.neighborhood_name,
                     "sale_price": prop.sale_price,
                     "rent_price": prop.rent_price,
                     "seasonal_rent_price": prop.seasonal_rent_price,
                 }
             )
-            if novo or not prop.slug:
-                prop.slug = self.slug_imovel(f"{prop.title} {prop.reference_code}")
-            (novos if novo else alterados).append(prop)
-            origem[prop.pk] = r
-            if atualizado_em:
-                prop.updated_at = atualizado_em
-                datas.append(prop)
+            if created or not prop.slug:
+                prop.slug = self.property_slug(f"{prop.title} {prop.reference_code}")
+            (new_items if created else changed).append(prop)
+            origin[prop.pk] = r
+            if updated_at:
+                prop.updated_at = updated_at
+                dates.append(prop)
 
-        todos = novos + alterados
-        pks = [p.pk for p in todos]
+        all_items = new_items + changed
+        pks = [p.pk for p in all_items]
         with transaction.atomic():
-            if novos:
-                Property.objects.bulk_create(novos, batch_size=300)
-            if alterados:
-                Property.objects.bulk_update(alterados, self.CAMPOS_IMOVEL, batch_size=200)
-            if datas:
+            if new_items:
+                Property.objects.bulk_create(new_items, batch_size=300)
+            if changed:
+                Property.objects.bulk_update(changed, self.PROPERTY_FIELDS, batch_size=200)
+            if dates:
                 # bulk_create aplica auto_now; a data real do legado volta aqui (bulk_update não passa pelo auto_now).
-                Property.objects.bulk_update(datas, ["updated_at"], batch_size=500)
-            if vinculados:
-                Property.objects.bulk_update(vinculados, ["legacy_id"], batch_size=500)
+                Property.objects.bulk_update(dates, ["updated_at"], batch_size=500)
+            if linked:
+                Property.objects.bulk_update(linked, ["legacy_id"], batch_size=500)
 
             through = Property.features.through
             through.objects.filter(property_id__in=pks).delete()
-            vinculos = []
-            for prop in todos:
-                r = origem[prop.pk]
-                nomes = [(Feature.Scope.PROPERTY, n) for n in split_list(r["InfraEstruturaImovel"])]
-                nomes += [(Feature.Scope.CONDOMINIUM, n) for n in split_list(r["InfraEstruturaCondominio"])]
-                vistos = set()
-                for scope, nome in nomes:
-                    f = self.feature_por_nome(scope, nome)
-                    if f and f.pk not in vistos:
-                        vistos.add(f.pk)
-                        vinculos.append(through(property_id=prop.pk, feature_id=f.pk))
-            through.objects.bulk_create(vinculos, batch_size=1000, ignore_conflicts=True)
+            links = []
+            for prop in all_items:
+                r = origin[prop.pk]
+                names = [(Feature.Scope.PROPERTY, n) for n in split_list(r["InfraEstruturaImovel"])]
+                names += [(Feature.Scope.CONDOMINIUM, n) for n in split_list(r["InfraEstruturaCondominio"])]
+                seen = set()
+                for scope, name in names:
+                    f = self.feature_by_name(scope, name)
+                    if f and f.pk not in seen:
+                        seen.add(f.pk)
+                        links.append(through(property_id=prop.pk, feature_id=f.pk))
+            through.objects.bulk_create(links, batch_size=1000, ignore_conflicts=True)
 
             PropertyFee.objects.filter(property_id__in=pks).delete()
-            taxas = [fee for prop in todos for fee in self.montar_taxas(prop, origem[prop.pk]["Taxa"])]
-            PropertyFee.objects.bulk_create(taxas, batch_size=1000)
+            fees = [fee for prop in all_items for fee in self.build_fees(prop, origin[prop.pk]["Taxa"])]
+            PropertyFee.objects.bulk_create(fees, batch_size=1000)
 
-            fotos_novas = 0 if self.skip_photos else self.sync_photos_lote(todos, origem)
+            new_photos = 0 if self.skip_photos else self.sync_photos_batch(all_items, origin)
 
-        self.totais["criados"] += len(novos)
-        self.totais["atualizados"] += len(alterados)
-        self.totais["vinculados"] += len(vinculados)
-        self.totais["pulados"] += pulados + repetidos
-        self.totais["fotos"] += fotos_novas
+        self.totals["criados"] += len(new_items)
+        self.totals["atualizados"] += len(changed)
+        self.totals["vinculados"] += len(linked)
+        self.totals["pulados"] += skipped + duplicates
+        self.totals["fotos"] += new_photos
         self.stats["properties"] = (
-            f"{len(novos)} criados, {len(alterados)} atualizados, {len(vinculados)} já vindos do XML, "
-            f"{pulados} pulados, {repetidos} com código repetido"
+            f"{len(new_items)} criados, {len(changed)} atualizados, {len(linked)} já vindos do XML, "
+            f"{skipped} pulados, {duplicates} com código repetido"
         )
 
     @staticmethod
-    def montar_taxas(prop, taxa_json):
+    def build_fees(prop, fee_json):
         try:
-            itens = json.loads(taxa_json) if taxa_json else []
+            items = json.loads(fee_json) if fee_json else []
         except json.JSONDecodeError:
-            itens = []
-        taxas = []
-        for t in itens:
-            valor = to_decimal(t.get("TaxaValor"))
-            descricao = (t.get("TaxaDescricao") or "").strip()
-            if valor is None or not descricao:
+            items = []
+        fees = []
+        for t in items:
+            value = to_decimal(t.get("TaxaValor"))
+            description = (t.get("TaxaDescricao") or "").strip()
+            if value is None or not description:
                 continue
-            taxas.append(
+            fees.append(
                 PropertyFee(
                     property_id=prop.pk,
-                    description=descricao[:150],
-                    amount=valor,
-                    period=PropertyFee.Period.YEARLY if "iptu" in descricao.lower() else PropertyFee.Period.MONTHLY,
+                    description=description[:150],
+                    amount=value,
+                    period=PropertyFee.Period.YEARLY if "iptu" in description.lower() else PropertyFee.Period.MONTHLY,
                     notes=(t.get("TaxaOBS") or "")[:300],
                 )
             )
-        return taxas
+        return fees
 
-    def sync_photos_lote(self, props, origem):
+    def sync_photos_batch(self, props, origin):
         """
         Registra os links das fotos (não hospeda nem gera miniatura) e marca uma capa por imóvel
 
@@ -878,39 +878,39 @@ class Command(BaseCommand):
         Returns:
             quantidade de fotos novas
         """
-        por_imovel = {}
-        for foto in PropertyPhoto.objects.filter(property_id__in=[p.pk for p in props]):
-            por_imovel.setdefault(foto.property_id, {})[foto.source_url] = foto
-        novas, alteradas = [], []
+        by_property = {}
+        for photo in PropertyPhoto.objects.filter(property_id__in=[p.pk for p in props]):
+            by_property.setdefault(photo.property_id, {})[photo.source_url] = photo
+        added, altered = [], []
         for prop in props:
             try:
-                itens = json.loads(origem[prop.pk]["Imagem"]) if origem[prop.pk]["Imagem"] else []
+                items = json.loads(origin[prop.pk]["Imagem"]) if origin[prop.pk]["Imagem"] else []
             except json.JSONDecodeError:
-                itens = []
-            atuais = por_imovel.get(prop.pk, {})
-            lista = []
-            for item in itens:
+                items = []
+            current = by_property.get(prop.pk, {})
+            entries = []
+            for item in items:
                 url = (item.get("Url") or "").strip()[:500]
                 if not url:
                     continue
-                ordem = to_int(item.get("NoImagem"), len(lista) + 1)
-                capa = to_bool(item.get("Mini"))
-                foto = atuais.get(url)
-                if foto is None:
-                    foto = PropertyPhoto(property_id=prop.pk, source_url=url, sort_order=ordem, is_cover=capa)
-                    atuais[url] = foto
-                    novas.append(foto)
-                elif foto.sort_order != ordem or foto.is_cover != capa:
-                    foto.sort_order, foto.is_cover = ordem, capa
-                    alteradas.append(foto)
-                lista.append(foto)
-            if lista and not any(f.is_cover for f in lista):
-                primeira = min(lista, key=lambda f: f.sort_order)
-                primeira.is_cover = True
-                if primeira not in novas and primeira not in alteradas:
-                    alteradas.append(primeira)
-        PropertyPhoto.objects.bulk_create(novas, batch_size=1000)
-        if alteradas:
-            PropertyPhoto.objects.bulk_update(alteradas, ["sort_order", "is_cover"], batch_size=500)
-        return len(novas)
+                order = to_int(item.get("NoImagem"), len(entries) + 1)
+                cover = to_bool(item.get("Mini"))
+                photo = current.get(url)
+                if photo is None:
+                    photo = PropertyPhoto(property_id=prop.pk, source_url=url, sort_order=order, is_cover=cover)
+                    current[url] = photo
+                    added.append(photo)
+                elif photo.sort_order != order or photo.is_cover != cover:
+                    photo.sort_order, photo.is_cover = order, cover
+                    altered.append(photo)
+                entries.append(photo)
+            if entries and not any(f.is_cover for f in entries):
+                first = min(entries, key=lambda f: f.sort_order)
+                first.is_cover = True
+                if first not in added and first not in altered:
+                    altered.append(first)
+        PropertyPhoto.objects.bulk_create(added, batch_size=1000)
+        if altered:
+            PropertyPhoto.objects.bulk_update(altered, ["sort_order", "is_cover"], batch_size=500)
+        return len(added)
 

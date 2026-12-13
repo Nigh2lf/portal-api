@@ -8,7 +8,7 @@ from django.db import transaction
 
 from core.models import Portal, PortalMenuItem
 
-MENU_PADRAO = [
+DEFAULT_MENU = [
     ("Início", "/"),
     ("Imóveis", "/imoveis"),
     ("Favoritos", "/favoritos"),
@@ -28,19 +28,19 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        portais = Portal.objects.all()
+        portals = Portal.objects.all()
         if options["portal"]:
-            portais = portais.filter(slug=options["portal"])
-        criados = pulados = 0
-        for portal in portais:
+            portals = portals.filter(slug=options["portal"])
+        created_count = skipped = 0
+        for portal in portals:
             if portal.menu_items.exists():
                 if not options["force"]:
-                    pulados += 1
+                    skipped += 1
                     continue
                 portal.menu_items.all().delete()
             PortalMenuItem.objects.bulk_create(
-                [PortalMenuItem(portal=portal, label=label, path=path, sort_order=i) for i, (label, path) in enumerate(MENU_PADRAO)]
+                [PortalMenuItem(portal=portal, label=label, path=path, sort_order=i) for i, (label, path) in enumerate(DEFAULT_MENU)]
             )
-            criados += 1
-            self.stdout.write(self.style.SUCCESS(f"Menu criado: {portal.slug} ({len(MENU_PADRAO)} itens)"))
-        self.stdout.write(f"Resumo: {criados} portais com menu criado, {pulados} já tinham menu.")
+            created_count += 1
+            self.stdout.write(self.style.SUCCESS(f"Menu criado: {portal.slug} ({len(DEFAULT_MENU)} itens)"))
+        self.stdout.write(f"Resumo: {created_count} portais com menu criado, {skipped} já tinham menu.")

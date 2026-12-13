@@ -29,8 +29,8 @@ class PublicPropertyRequestSerializer(serializers.Serializer):
     recaptcha_token = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, attrs):
-        minimo, maximo = attrs.get("min_price"), attrs.get("max_price")
-        if minimo is not None and maximo is not None and minimo > maximo:
+        minimum, maximum = attrs.get("min_price"), attrs.get("max_price")
+        if minimum is not None and maximum is not None and minimum > maximum:
             raise serializers.ValidationError({"max_price": ["Deve ser maior ou igual ao valor mínimo."]})
         return attrs
 

@@ -58,7 +58,7 @@ def format_for_integrator(integrator) -> str:
     return next((fmt for key, fmt in BY_NAME if key in name), "pi")
 
 
-def _imoveis_item_format(item) -> str:
+def _properties_item_format(item) -> str:
     """PI, Value Gaia ou Union a partir das tags de um ``<Imoveis><Imovel>``."""
     names = {local_name(c.tag) for c in item}
     if "Referencia" in names:
@@ -77,7 +77,7 @@ def detect(root) -> str | None:
     items = children(child(root, "Imoveis"), "Imovel")
     if not items:
         return None
-    return _imoveis_item_format(items[0])
+    return _properties_item_format(items[0])
 
 
 def _detect_item(ancestors: list[str], name: str, item) -> str | None:
@@ -88,7 +88,7 @@ def _detect_item(ancestors: list[str], name: str, item) -> str | None:
     if depth == 2 and name == "Listing" and ancestors[1] == "Listings":
         return "viva_real"
     if depth == 2 and name == "Imovel" and ancestors[1] == "Imoveis":
-        return _imoveis_item_format(item)
+        return _properties_item_format(item)
     return None
 
 

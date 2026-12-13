@@ -52,15 +52,15 @@ def _payload(cep: str, street: str, neighborhood: str, city: str, state_code: st
 def _from_cache(cep: str) -> dict[str, Any] | None:
     from core.models import PostalCode
 
-    dias = int(getattr(settings, "CEP_CACHE_DAYS", 365))
-    registro = PostalCode.objects.filter(cep=cep).first()
-    if registro is None:
+    days = int(getattr(settings, "CEP_CACHE_DAYS", 365))
+    record = PostalCode.objects.filter(cep=cep).first()
+    if record is None:
         return None
-    if dias and registro.fetched_at < timezone.now() - timedelta(days=dias):
+    if days and record.fetched_at < timezone.now() - timedelta(days=days):
         return None
-    if registro.not_found:
+    if record.not_found:
         raise CepLookupError(404, "CEP não encontrado.")
-    return _payload(cep, registro.street, registro.neighborhood, registro.city, registro.state_code)
+    return _payload(cep, record.street, record.neighborhood, record.city, record.state_code)
 
 
 def _save_cache(cep: str, data: dict[str, Any] | None) -> None:

@@ -46,18 +46,18 @@ class PortalMenuItemViewSet(BaseModelViewSet):
         ids = request.data.get("ids")
         if not isinstance(ids, list) or not ids:
             raise ValidationError({"ids": ["Informe a lista de ids na ordem desejada."]})
-        itens = {str(i.pk): i for i in PortalMenuItem.objects.filter(pk__in=ids)}
-        if len(itens) != len(set(ids)):
+        items = {str(i.pk): i for i in PortalMenuItem.objects.filter(pk__in=ids)}
+        if len(items) != len(set(ids)):
             raise ValidationError({"ids": ["Há ids inexistentes na lista."]})
-        portais = {i.portal_id for i in itens.values()}
-        if len(portais) != 1:
+        portals = {i.portal_id for i in items.values()}
+        if len(portals) != 1:
             raise ValidationError({"ids": ["Todos os itens devem ser do mesmo portal."]})
-        for ordem, pk in enumerate(ids):
-            item = itens[str(pk)]
-            if item.sort_order != ordem:
-                item.sort_order = ordem
+        for order, pk in enumerate(ids):
+            item = items[str(pk)]
+            if item.sort_order != order:
+                item.sort_order = order
                 item.updated_by = request.user
                 item.save(update_fields=["sort_order", "updated_by", "updated_at"])
-        portal_id = next(iter(portais))
-        lista = PortalMenuItem.objects.filter(portal_id=portal_id).select_related("portal").order_by("sort_order")
-        return envelope_success(data=PortalMenuItemListSerializer(lista, many=True).data)
+        portal_id = next(iter(portals))
+        entries = PortalMenuItem.objects.filter(portal_id=portal_id).select_related("portal").order_by("sort_order")
+        return envelope_success(data=PortalMenuItemListSerializer(entries, many=True).data)

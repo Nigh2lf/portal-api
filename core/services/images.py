@@ -88,8 +88,8 @@ def ensure_cover_thumbnail(photo) -> bool:
     return True
 
 
-def gerar_miniaturas_capa(
-    fotos, workers: int = 3, timeout: int = 15, progresso=None, lote: int = 200, failed=None
+def generate_cover_thumbnails(
+    photos, workers: int = 3, timeout: int = 15, progress=None, batch: int = 200, failed=None
 ) -> tuple[int, int]:
     """
     Gera a miniatura de várias capas: download, redimensionamento e upload em threads
@@ -112,49 +112,49 @@ def gerar_miniaturas_capa(
     """
     from core.models import PropertyPhoto
 
-    fotos = list(fotos)
-    total = len(fotos)
+    photos = list(photos)
+    total = len(photos)
     if not total:
         return 0, 0
-    campo = PropertyPhoto._meta.get_field("thumbnail")
-    ok = falhas = 0
-    pendentes = []
-    inicio = time.monotonic()
+    field = PropertyPhoto._meta.get_field("thumbnail")
+    ok = failures = 0
+    pending = []
+    start = time.monotonic()
 
-    def processar(foto):
+    def process(photo):
         # Qualquer problema (download, imagem inválida, storage) devolve a foto sem nome:
         # quem chamou decide o que fazer com o imóvel.
         try:
-            if foto.image:
-                with foto.image.open("rb") as f:
-                    conteudo = f.read()
+            if photo.image:
+                with photo.image.open("rb") as f:
+                    content = f.read()
             else:
-                conteudo = download(foto.source_url, timeout=timeout) if foto.source_url else None
-            thumb = make_thumbnail(conteudo) if conteudo else None
+                content = download(photo.source_url, timeout=timeout) if photo.source_url else None
+            thumb = make_thumbnail(content) if content else None
             if thumb is None:
-                return foto, None
-            return foto, campo.storage.save(campo.generate_filename(foto, thumb.name), thumb)
+                return photo, None
+            return photo, field.storage.save(field.generate_filename(photo, thumb.name), thumb)
         except Exception:  # noqa: BLE001 - uma foto com problema não interrompe as demais
-            logger.warning("Falha ao gerar miniatura de %s", foto.pk, exc_info=True)
-            return foto, None
+            logger.warning("Falha ao gerar miniatura de %s", photo.pk, exc_info=True)
+            return photo, None
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futuros = [pool.submit(processar, foto) for foto in fotos]
-        for n, futuro in enumerate(as_completed(futuros), 1):
-            foto, nome = futuro.result()
-            if nome:
-                foto.thumbnail.name = nome
-                pendentes.append(foto)
+        futures = [pool.submit(process, foto) for foto in photos]
+        for n, future in enumerate(as_completed(futures), 1):
+            photo, name = future.result()
+            if name:
+                photo.thumbnail.name = name
+                pending.append(photo)
                 ok += 1
             else:
-                falhas += 1
+                failures += 1
                 if failed is not None:
-                    failed.append(foto)
-            if len(pendentes) >= lote:
-                PropertyPhoto.objects.bulk_update(pendentes, ["thumbnail"], batch_size=lote)
-                pendentes = []
-            if progresso and (n % 100 == 0 or n == total):
-                progresso(n, total, ok, falhas, (time.monotonic() - inicio) / n * (total - n))
-    if pendentes:
-        PropertyPhoto.objects.bulk_update(pendentes, ["thumbnail"], batch_size=lote)
-    return ok, falhas
+                    failed.append(photo)
+            if len(pending) >= batch:
+                PropertyPhoto.objects.bulk_update(pending, ["thumbnail"], batch_size=batch)
+                pending = []
+            if progress and (n % 100 == 0 or n == total):
+                progress(n, total, ok, failures, (time.monotonic() - start) / n * (total - n))
+    if pending:
+        PropertyPhoto.objects.bulk_update(pending, ["thumbnail"], batch_size=batch)
+    return ok, failures

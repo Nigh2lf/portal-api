@@ -312,6 +312,40 @@ O porquê vai na resposta ao dev, no PR ou neste arquivo — não no código.
 Ficam de fora da regra (são exigência de ferramenta, não comentário):
 `# allow-any: <motivo>` (W006) e `# noqa: <código> - <motivo>`.
 
+## 1.5. Identificadores em inglês
+
+**Todo nome que faz parte do código é em inglês:** arquivos, pastas, módulos,
+classes, funções, métodos, parâmetros, variáveis locais, atributos, constantes,
+fixtures e nomes de teste (`test_wrong_password_does_not_log_in`, não
+`test_senha_errada_nao_entra`).
+
+Português fica só no texto para pessoas: docstrings, comentários, mensagens de
+erro e de log, `help` de comando, `help_text`/`verbose_name`, documentação e
+commits.
+
+```python
+# ✅
+def build_fees(self, row):
+    description = row["Descricao"]
+
+# ❌
+def montar_taxas(self, linha):
+    descricao = linha["Descricao"]
+```
+
+Ficam como estão, porque são dados ou contrato, não identificador:
+
+- nomes de tabela e coluna do banco legado (`row["Id_Bairro"]`) e chaves do JSON
+  normalizado da importação e da simulação (`novos`, `alterados`, `codigos_novos`);
+- campos que já são contrato da API com um cliente (`bairro`/`cidade` no retorno
+  do CEP, a action `lookup_usuario` e seu `url_path`);
+- valores de dados e textos enviados a terceiros (nomes de action do reCAPTCHA,
+  tags de e-mail).
+
+Ao tocar num arquivo que ainda tenha nome em português, renomeie junto. Em
+renomeação em massa, use ferramenta que entenda escopo (rope, libcst), nunca
+regex: regex já estragou texto em português uma vez.
+
 ## 2. Regras invioláveis (o CI bloqueia)
 
 1. **Nunca** `permission_classes = []` ou ausente em ViewSet. O padrão é

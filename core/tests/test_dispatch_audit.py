@@ -105,7 +105,7 @@ def post_contact(api_client, **extra):
     )
 
 
-def test_contato_grava_disparo_enviado_e_origem(api_client, portal, outbox, django_capture_on_commit_callbacks):
+def test_contact_records_sent_dispatch_and_origin(api_client, portal, outbox, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         assert post_contact(api_client).status_code == 201
 
@@ -121,7 +121,7 @@ def test_contato_grava_disparo_enviado_e_origem(api_client, portal, outbox, djan
     assert dispatch.sent_at is not None
 
 
-def test_disparo_fica_pendente_ate_a_entrega_e_falha_fica_registrada(portal, mocker):
+def test_dispatch_stays_pending_until_delivery_and_failure_is_recorded(portal, mocker):
     message = ContactMessage.objects.create(portal=portal, name="Bia", email="bia@v.test", message="Oi")
     service = FakeService(ok=False)
     mocker.patch("core.services.services_emails.get_email_service", return_value=service)
@@ -135,7 +135,7 @@ def test_disparo_fica_pendente_ate_a_entrega_e_falha_fica_registrada(portal, moc
     assert (dispatch.status, dispatch.attempts, dispatch.response) == ("FAILED", 1, "Brevo HTTP 401")
 
 
-def test_encomenda_parceiro_registra_cada_destinatario(api_client, portal, outbox, django_capture_on_commit_callbacks):
+def test_partner_request_records_each_recipient(api_client, portal, outbox, django_capture_on_commit_callbacks):
     alfa = make_advertiser(portal, "Alfa", receives=True)
     make_advertiser(portal, "Beta", receives=True)
 
@@ -154,7 +154,7 @@ def test_encomenda_parceiro_registra_cada_destinatario(api_client, portal, outbo
     assert all(d.status == "SENT" for d in rows.values())
 
 
-def test_vista_e_email_da_mensagem_ficam_ligados_ao_lead(api_client, listed_property, outbox, mocker, django_capture_on_commit_callbacks):
+def test_vista_and_inquiry_email_are_linked_to_lead(api_client, listed_property, outbox, mocker, django_capture_on_commit_callbacks):
     AdvertiserIntegration.objects.create(
         advertiser=listed_property.advertiser, vista_api_url="http://imob.vista.test", vista_customer_key="k" * 32
     )
@@ -180,7 +180,7 @@ def test_vista_e_email_da_mensagem_ficam_ligados_ao_lead(api_client, listed_prop
     assert "k" * 32 not in rows["CRM"].request_payload
 
 
-def test_tentativas_barradas_ficam_registradas(api_client, portal, settings, mocker):
+def test_rejected_submissions_are_recorded(api_client, portal, settings, mocker):
     BlockedSender.objects.create(email="spam@v.test")
     assert post_contact(api_client, email="spam@v.test").status_code == 403
 
@@ -197,7 +197,7 @@ def test_tentativas_barradas_ficam_registradas(api_client, portal, settings, moc
     assert rows[0].referer == "https://petropolis.test/contato"
 
 
-def test_recaptcha_aprovado_e_nao_verificado_ficam_no_lead(api_client, portal, settings, mocker):
+def test_recaptcha_approved_and_unverified_are_stored_on_lead(api_client, portal, settings, mocker):
     settings.RECAPTCHA_SECRET_KEY = "segredo"
     mocker.patch.object(recaptcha, "_query_google", side_effect=[{"success": True, "score": 0.9, "action": "contato"}, None])
 
@@ -208,7 +208,7 @@ def test_recaptcha_aprovado_e_nao_verificado_ficam_no_lead(api_client, portal, s
     assert status == [("APPROVED", 0.9), ("UNVERIFIED", None)]
 
 
-def test_reenvio_pelo_admin_refaz_so_a_linha(admin_api, admin_user, portal, mocker):
+def test_admin_resend_redoes_only_that_row(admin_api, admin_user, portal, mocker):
     message = ContactMessage.objects.create(portal=portal, name="Bia", email="bia@v.test", message="Oi")
     mocker.patch("core.services.services_emails.get_email_service", return_value=FakeService(ok=False))
     portal_emails.send_contact_message_email(message.pk)
@@ -227,7 +227,7 @@ def test_reenvio_pelo_admin_refaz_so_a_linha(admin_api, admin_user, portal, mock
     assert admin_api.post("/api/v1/dispatches/", {}, format="json").status_code == 405
 
 
-def test_reenvio_recusado_sem_origem(admin_api, portal):
+def test_resend_refused_without_source(admin_api, portal):
     report = Dispatch.objects.create(channel="EMAIL", kind="monthly_report", recipient="a@x.test", status="FAILED")
     orphan = Dispatch.objects.create(
         channel="EMAIL", kind="contact", recipient="a@x.test", status="FAILED",
@@ -238,7 +238,7 @@ def test_reenvio_recusado_sem_origem(admin_api, portal):
     assert admin_api.post(f"/api/v1/dispatches/{orphan.pk}/resend/").status_code == 400
 
 
-def test_webhook_da_brevo_atualiza_a_entrega(api_client, portal, settings):
+def test_brevo_webhook_updates_delivery(api_client, portal, settings):
     dispatch = Dispatch.objects.create(
         channel="EMAIL", kind="contact", recipient="contato@petropolis.test", status="SENT", provider_message_id="<abc@brevo>"
     )
@@ -257,7 +257,7 @@ def test_webhook_da_brevo_atualiza_a_entrega(api_client, portal, settings):
     assert (dispatch.delivery_event, dispatch.delivery_detail) == ("hard_bounce", "mailbox full")
 
 
-def test_excluir_lead_no_admin_e_exclusao_logica(admin_api, admin_user, portal):
+def test_deleting_lead_in_admin_is_soft_delete(admin_api, admin_user, portal):
     message = ContactMessage.objects.create(portal=portal, name="Bia", email="bia@v.test", message="Oi")
     url = f"/api/v1/contact-messages/{message.pk}/"
 
@@ -272,7 +272,7 @@ def test_excluir_lead_no_admin_e_exclusao_logica(admin_api, admin_user, portal):
     assert admin_api.delete(url).status_code == 404
 
 
-def test_listas_de_auditoria_no_admin(admin_api, portal):
+def test_audit_lists_in_admin(admin_api, portal):
     RejectedSubmission.objects.create(portal=portal, form="contact", reason="BLOCKED_SENDER", email="spam@v.test")
 
     assert admin_api.get("/api/v1/rejected-submissions/?reason=BLOCKED_SENDER").json()["data"]["count"] == 1

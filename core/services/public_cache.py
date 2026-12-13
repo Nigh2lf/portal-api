@@ -190,7 +190,7 @@ def site_tags(scopes=None, portal=None):
 
 
 def _bump(scopes=None, portal=None, items=None):
-    agora = time.time_ns()
+    now = time.time_ns()
     keys = [f"i:listing:{i}" for i in items or ()]
     if not scopes and not portal:
         if not keys:
@@ -201,7 +201,7 @@ def _bump(scopes=None, portal=None, items=None):
         keys.append(f"p:{portal}")
     else:
         keys += [f"ps:{portal}:{s}" for s in scopes]
-    _versions().set_many({k: agora for k in keys}, None)
+    _versions().set_many({k: now for k in keys}, None)
 
 
 def notify_site(tags):
@@ -244,8 +244,8 @@ def _notify_async(tags):
 
 def _record(entry):
     try:
-        historico = _versions().get(HISTORY_KEY) or []
-        _versions().set(HISTORY_KEY, [entry, *historico][:HISTORY_SIZE], None)
+        history = _versions().get(HISTORY_KEY) or []
+        _versions().set(HISTORY_KEY, [entry, *history][:HISTORY_SIZE], None)
     except Exception:  # noqa: BLE001
         logger.exception("public_cache: falha ao gravar histórico")
 

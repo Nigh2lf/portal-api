@@ -58,7 +58,7 @@ def sent(mocker):
     return calls
 
 
-def test_fale_conosco_envia_ao_portal_com_resposta_ao_visitante(api_client, portal, sent, django_capture_on_commit_callbacks):
+def test_contact_form_emails_portal_with_reply_to_visitor(api_client, portal, sent, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         r = api_client.post(
             f"{BASE}/contact-messages/",
@@ -74,7 +74,7 @@ def test_fale_conosco_envia_ao_portal_com_resposta_ao_visitante(api_client, port
     assert sent[0]["sender_name"] == "Petrópolis Imóveis"
 
 
-def test_encomenda_parceiro_vai_a_cada_anunciante_que_recebe(api_client, portal, sent, django_capture_on_commit_callbacks):
+def test_partner_request_goes_to_each_receiving_advertiser(api_client, portal, sent, django_capture_on_commit_callbacks):
     make_advertiser(portal, "Alfa", receives=True)
     make_advertiser(portal, "Beta", receives=True)
     make_advertiser(portal, "Gama", receives=False)
@@ -92,7 +92,7 @@ def test_encomenda_parceiro_vai_a_cada_anunciante_que_recebe(api_client, portal,
     assert all(c["reply_to"] == "caio@v.test" for c in sent)
 
 
-def test_recaptcha_reprovado_barra_o_envio(api_client, portal, settings, mocker):
+def test_failed_recaptcha_blocks_submission(api_client, portal, settings, mocker):
     settings.RECAPTCHA_SECRET_KEY = "segredo"
     mocker.patch.object(recaptcha, "_query_google", return_value={"success": True, "score": 0.1, "action": "contato"})
 
@@ -106,7 +106,7 @@ def test_recaptcha_reprovado_barra_o_envio(api_client, portal, settings, mocker)
     assert "recaptcha_token" in r.json()["error"]
 
 
-def test_recaptcha_sem_token_com_segredo_configurado(api_client, portal, settings):
+def test_recaptcha_without_token_with_secret_configured(api_client, portal, settings):
     settings.RECAPTCHA_SECRET_KEY = "segredo"
 
     r = api_client.post(f"{BASE}/contact-messages/", {"name": "X", "email": "x@v.test", "message": "oi"}, format="json")
@@ -114,7 +114,7 @@ def test_recaptcha_sem_token_com_segredo_configurado(api_client, portal, setting
     assert r.status_code == 400
 
 
-def test_recaptcha_aprovado_e_google_fora_do_ar_deixam_passar(api_client, portal, settings, mocker):
+def test_recaptcha_approved_and_google_outage_let_it_through(api_client, portal, settings, mocker):
     settings.RECAPTCHA_SECRET_KEY = "segredo"
     mocker.patch.object(recaptcha, "_query_google", side_effect=[{"success": True, "score": 0.9, "action": "contato"}, None])
 
@@ -137,7 +137,7 @@ def listed_property(portal):
     )
 
 
-def test_fale_com_o_anunciante_envia_ao_anunciante_com_copia_e_vai_ao_vista(
+def test_inquiry_emails_advertiser_with_copy_and_goes_to_vista(
     api_client, listed_property, sent, mocker, django_capture_on_commit_callbacks
 ):
     AdvertiserIntegration.objects.create(
@@ -169,7 +169,7 @@ def test_fale_com_o_anunciante_envia_ao_anunciante_com_copia_e_vai_ao_vista(
     assert IntegrationLog.objects.get().succeeded is True
 
 
-def test_ip_do_visitante_so_com_o_segredo(api_client, listed_property, settings):
+def test_visitor_ip_only_with_the_secret(api_client, listed_property, settings):
     settings.SITE_PROXY_SECRET = "s3gr3do"
     payload = {"property": str(listed_property.pk), "name": "Lia", "email": "lia@v.test", "message": "oi"}
 
@@ -181,7 +181,7 @@ def test_ip_do_visitante_so_com_o_segredo(api_client, listed_property, settings)
     assert ips[1] == "200.1.2.3"
 
 
-def test_link_de_reset_usa_o_site_do_portal(portal, settings, mocker):
+def test_reset_link_uses_the_portal_site(portal, settings, mocker):
     from core.models import User
     from core.modules.user.service.user_service import UserService
 

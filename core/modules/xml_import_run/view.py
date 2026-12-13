@@ -37,19 +37,19 @@ from xml_import.services.execution import advertisers_with_xml, in_progress, sta
 UUID_RE = r"[0-9a-fA-F-]{36}"
 
 
-class ImportacaoEmAndamento(APIException):
+class ImportInProgress(APIException):
     status_code = 409
     default_detail = "Já existe uma importação em andamento para este anunciante."
     default_code = "conflict"
 
 
-class LoteEmAndamento(APIException):
+class BatchInProgress(APIException):
     status_code = 409
     default_detail = "Um ou mais anunciantes já estão em um lote em andamento."
     default_code = "conflict"
 
 
-class LoteJaEncerrado(APIException):
+class BatchAlreadyClosed(APIException):
     status_code = 409
     default_detail = "Este lote não está na fila nem em execução."
     default_code = "conflict"
@@ -122,7 +122,7 @@ class XmlImportRunViewSet(BaseModelViewSet):
         if advertiser is None:
             raise ValidationError({"advertiser": ["Anunciante sem XML ativo."]})
         if in_progress(advertiser) or str(advertiser.pk) in advertisers_in_active_batches():
-            raise ImportacaoEmAndamento()
+            raise ImportInProgress()
         if serializer.validated_data["simulate"]:
             start_in_background(advertiser.pk, simulate=True)
             return envelope_success(
@@ -153,10 +153,10 @@ class XmlImportRunViewSet(BaseModelViewSet):
         )
         if advertiser is None:
             raise ValidationError({"advertiser": ["Informe um anunciante com XML ativo."]})
-        dados = files.read(advertiser.pk, "simulacao.json")
-        if dados is None:
+        data = files.read(advertiser.pk, "simulacao.json")
+        if data is None:
             raise NotFound("Nenhuma simulação para este anunciante.")
-        return envelope_success(data={**dados, "running": in_progress(advertiser)})
+        return envelope_success(data={**data, "running": in_progress(advertiser)})
 
     # ------------------------------------------------------------------ batches
 
@@ -201,7 +201,7 @@ class XmlImportRunViewSet(BaseModelViewSet):
         )
         busy = requested & advertisers_in_active_batches()
         if busy:
-            raise LoteEmAndamento()
+            raise BatchInProgress()
         try:
             batch = create_batch(advertiser_ids=ids, user=request.user)
         except EmptyBatch as exc:
@@ -246,7 +246,7 @@ class XmlImportRunViewSet(BaseModelViewSet):
         try:
             batch = cancel_batch(batch)
         except BatchNotCancellable as exc:
-            raise LoteJaEncerrado() from exc
+            raise BatchAlreadyClosed() from exc
         message = (
             "Lote cancelado."
             if batch.status == XmlImportBatch.Status.CANCELLED

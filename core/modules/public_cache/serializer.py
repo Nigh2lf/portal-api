@@ -19,11 +19,11 @@ class PublicCacheInvalidateSerializer(serializers.Serializer):
         if not codigo:
             attrs["items"] = []
             return attrs
-        imoveis = Property.objects.filter(reference_code__iexact=codigo, deleted_at__isnull=True)
+        properties = Property.objects.filter(reference_code__iexact=codigo, deleted_at__isnull=True)
         if attrs["portal"]:
-            imoveis = imoveis.filter(advertiser__portal__slug=attrs["portal"])
-        itens = {v.lower() for slug, code in imoveis.values_list("slug", "reference_code") for v in (slug, code) if v}
-        if not itens:
+            properties = properties.filter(advertiser__portal__slug=attrs["portal"])
+        items = {v.lower() for slug, code in properties.values_list("slug", "reference_code") for v in (slug, code) if v}
+        if not items:
             raise serializers.ValidationError({"property_code": ["Nenhum imóvel com este código."]})
-        attrs["items"] = sorted(itens)
+        attrs["items"] = sorted(items)
         return attrs

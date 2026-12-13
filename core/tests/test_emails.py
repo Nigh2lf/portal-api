@@ -1,13 +1,13 @@
 from core.services.email import BrevoEmailService, EmailMessage, NullEmailService, get_email_service
 
 
-def test_sem_chave_usa_servico_nulo(settings):
+def test_without_key_uses_null_service(settings):
     settings.BREVO_API_KEY = ""
     assert isinstance(get_email_service(), NullEmailService)
     assert get_email_service().send_html(to_email="a@a.com", subject="x", html_content="<p>x</p>").ok is False
 
 
-def test_com_chave_usa_brevo(settings):
+def test_with_key_uses_brevo(settings):
     settings.BREVO_API_KEY = "chave"
     settings.EMAIL_SENDER_NAME = "Portal"
     settings.EMAIL_SENDER_ADDRESS = "no-reply@portal.com"
@@ -21,7 +21,7 @@ def test_com_chave_usa_brevo(settings):
     assert payload["tags"] == ["t"]
 
 
-def test_brevo_falha_nao_levanta(mocker):
+def test_brevo_failure_does_not_raise(mocker):
     service = BrevoEmailService(api_key="k", sender_name="P", sender_email="p@p.com")
     mocker.patch("core.services.email.brevo.urllib.request.urlopen", side_effect=OSError("down"))
     assert service.send(EmailMessage(to_email="a@a.com", subject="x", html_content="x")).ok is False

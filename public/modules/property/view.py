@@ -64,11 +64,11 @@ class PublicPropertyViewSet(BaseViewSet):
         service = SearchService(portal)
         params = {k: request.query_params.getlist(k) for k in sorted(request.query_params) if k != "track"}
 
-        def montar():
-            resultado = service.search(filters)
-            return {"data": PublicSearchResultSerializer(resultado, context={"request": request}).data, "applied": resultado["applied"]}
+        def build():
+            result = service.search(filters)
+            return {"data": PublicSearchResultSerializer(result, context={"request": request}).data, "applied": result["applied"]}
 
-        r = cached("listing", montar, portal=portal.slug, params={"view": "search", **params})
+        r = cached("listing", build, portal=portal.slug, params={"view": "search", **params})
         if request.query_params.get("track", "1") != "0":
             service.log(filters, r["applied"], request)
         return envelope_success(data=r["data"])
@@ -81,14 +81,14 @@ class PublicPropertyViewSet(BaseViewSet):
             envelope com `{property, related, related_links}`; 404 se não visível no portal
         """
         portal = self.get_portal()
-        chave = (slug or "").lower()
-        com_relacionados = request.query_params.get("related", "1") != "0"
+        key = (slug or "").lower()
+        with_related = request.query_params.get("related", "1") != "0"
         r = cached(
             "listing",
-            lambda: self._detail_payload(portal, slug, com_relacionados),
+            lambda: self._detail_payload(portal, slug, with_related),
             portal=portal.slug,
-            item=chave,
-            params={"view": "detail", "related": com_relacionados},
+            item=key,
+            params={"view": "detail", "related": with_related},
         )
         if request.query_params.get("track", "1") != "0":
             defer(
@@ -110,7 +110,7 @@ class PublicPropertyViewSet(BaseViewSet):
             raise NotFound("Imóvel não encontrado.")
         return prop
 
-    def _detail_payload(self, portal, slug, com_relacionados=True):
+    def _detail_payload(self, portal, slug, with_related=True):
         """
         Monta o detalhe do imóvel e os dados mínimos para registrar a visualização
 
@@ -125,7 +125,7 @@ class PublicPropertyViewSet(BaseViewSet):
         qs = with_card_data(visible_properties(portal), all_photos=True).select_related("advertiser", "advertiser__portal").prefetch_related("fees")
         prop = self._visible_property(portal, slug, qs)
         attach_advertiser_totals(portal, [prop.advertiser])
-        related = SearchService(portal).related(prop) if com_relacionados else []
+        related = SearchService(portal).related(prop) if with_related else []
         ctx = {"request": self.request}
         return {
             "data": {
@@ -146,13 +146,13 @@ class PublicPropertyViewSet(BaseViewSet):
         """
         portal = self.get_portal()
 
-        def montar():
+        def build():
             prop = self._visible_property(portal, slug)
-            itens = SearchService(portal).related(prop)
-            return PublicPropertyCardSerializer(itens, many=True, context={"request": request}).data
+            items = SearchService(portal).related(prop)
+            return PublicPropertyCardSerializer(items, many=True, context={"request": request}).data
 
-        dados = cached("listing", montar, portal=portal.slug, item=(slug or "").lower(), params={"view": "related"})
-        return envelope_success(data=dados)
+        data = cached("listing", build, portal=portal.slug, item=(slug or "").lower(), params={"view": "related"})
+        return envelope_success(data=data)
 
     @action(detail=True, methods=["get"], url_path="photos")
     def photos(self, request, portal_slug=None, slug=None):
@@ -168,17 +168,17 @@ class PublicPropertyViewSet(BaseViewSet):
         """
         portal = self.get_portal()
 
-        def montar():
+        def build():
             prop = self._visible_property(portal, slug, visible_properties(portal).only("pk"))
-            fotos = PropertyPhoto.objects.filter(property=prop).order_by(
+            photos = PropertyPhoto.objects.filter(property=prop).order_by(
                 "-is_cover", "sort_order", "created_at"
             )
-            return PublicPhotoSerializer(fotos, many=True, context={"request": request}).data
+            return PublicPhotoSerializer(photos, many=True, context={"request": request}).data
 
-        dados = cached(
-            "listing", montar, portal=portal.slug, item=(slug or "").lower(), params={"view": "photos"}
+        data = cached(
+            "listing", build, portal=portal.slug, item=(slug or "").lower(), params={"view": "photos"}
         )
-        return envelope_success(data=dados)
+        return envelope_success(data=data)
 
     @action(detail=False, methods=["get"], url_path="by-ids")
     def by_ids(self, request, portal_slug=None):
@@ -193,12 +193,12 @@ class PublicPropertyViewSet(BaseViewSet):
         if not ids:
             return envelope_success(data=[])
 
-        def montar():
-            por_id = {str(p.pk): p for p in with_card_data(visible_properties(portal).filter(pk__in=ids))}
-            ordenados = [por_id[i] for i in ids if i in por_id]
-            return PublicPropertyCardSerializer(ordenados, many=True, context={"request": request}).data
+        def build():
+            by_id = {str(p.pk): p for p in with_card_data(visible_properties(portal).filter(pk__in=ids))}
+            ordered = [by_id[i] for i in ids if i in by_id]
+            return PublicPropertyCardSerializer(ordered, many=True, context={"request": request}).data
 
-        return envelope_success(data=cached("listing", montar, portal=portal.slug, params={"view": "by-ids", "ids": ids}))
+        return envelope_success(data=cached("listing", build, portal=portal.slug, params={"view": "by-ids", "ids": ids}))
 
     @action(detail=False, methods=["post"], url_path="inquiries")
     def inquiries(self, request, portal_slug=None):
@@ -229,9 +229,9 @@ class PublicPropertyViewSet(BaseViewSet):
         portal = self.get_portal()
         serializer = PublicContactClickSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        dados = serializer.validated_data
-        prop = Property.objects.filter(pk=dados["property"]).select_related("advertiser").first() if dados.get("property") else None
-        advertiser = prop.advertiser if prop else Advertiser.objects.filter(pk=dados.get("advertiser")).first()
+        data = serializer.validated_data
+        prop = Property.objects.filter(pk=data["property"]).select_related("advertiser").first() if data.get("property") else None
+        advertiser = prop.advertiser if prop else Advertiser.objects.filter(pk=data.get("advertiser")).first()
         if advertiser is None:
             raise ValidationError({"advertiser": ["Anunciante não encontrado."]})
         PropertyContactClick.objects.create(
@@ -239,7 +239,7 @@ class PublicPropertyViewSet(BaseViewSet):
             property_reference_code=prop.reference_code if prop else "",
             advertiser=advertiser,
             portal=portal,
-            channel=dados["channel"],
+            channel=data["channel"],
             ip_address=client_ip(request),
             is_mobile=is_mobile(request),
         )
@@ -249,9 +249,9 @@ class PublicPropertyViewSet(BaseViewSet):
     def _related_links(prop):
         """Combinações objetivo + tipo + bairro/cidade para links de SEO no detalhe."""
         links = []
-        bairro = prop.neighborhood
+        neighborhood = prop.neighborhood
         for purpose in PURPOSE_PRICE_FIELD:
-            if bairro:
-                links.append({"purpose": purpose, "property_type": {"name": prop.property_type.name, "slug": prop.property_type.slug}, "city": {"name": prop.city.name, "slug": prop.city.slug, "state_code": prop.city.state.code}, "neighborhood": {"name": bairro.name, "slug": bairro.slug}})
+            if neighborhood:
+                links.append({"purpose": purpose, "property_type": {"name": prop.property_type.name, "slug": prop.property_type.slug}, "city": {"name": prop.city.name, "slug": prop.city.slug, "state_code": prop.city.state.code}, "neighborhood": {"name": neighborhood.name, "slug": neighborhood.slug}})
             links.append({"purpose": purpose, "property_type": {"name": prop.property_type.name, "slug": prop.property_type.slug}, "city": {"name": prop.city.name, "slug": prop.city.slug, "state_code": prop.city.state.code}, "neighborhood": None})
         return links

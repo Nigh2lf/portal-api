@@ -10,7 +10,7 @@ User = get_user_model()
 
 
 @pytest.fixture(autouse=True)
-def _sem_cache_publico(settings):
+def _no_public_cache(settings):
     """Cache público, fila de estatísticas e aviso ao site desligados: cada teste vê o banco direto."""
     settings.PUBLIC_CACHE_ENABLED = False
     settings.DEFERRED_WRITES_ENABLED = False

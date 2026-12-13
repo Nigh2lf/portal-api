@@ -67,11 +67,11 @@ class BrevoEmailService(EmailService):
                 logger.error("Brevo rejeitou o envio: status=%s", resp.status)
                 return SendResult(False, error=f"Brevo respondeu {resp.status}: {body[:300]}")
         except HTTPError as e:
-            detalhe = ""
+            detail = ""
             with contextlib.suppress(Exception):  # corpo opcional
-                detalhe = e.read().decode("utf-8", errors="replace")[:300]
-            logger.error("Brevo HTTPError %s: %s %s", e.code, e.reason, detalhe)
-            return SendResult(False, error=f"Brevo HTTP {e.code} {e.reason}: {detalhe}".strip())
+                detail = e.read().decode("utf-8", errors="replace")[:300]
+            logger.error("Brevo HTTPError %s: %s %s", e.code, e.reason, detail)
+            return SendResult(False, error=f"Brevo HTTP {e.code} {e.reason}: {detail}".strip())
         except (URLError, TimeoutError) as e:
             logger.error("Brevo indisponível: %s", e)
             return SendResult(False, error=f"Brevo indisponível: {e}")

@@ -57,7 +57,7 @@ def advertiser(db):
     )
 
 
-def test_todos_os_emails_renderizam(outbox, advertiser):
+def test_all_emails_render(outbox, advertiser):
     portal = advertiser.portal
     msg = ContactMessage.objects.create(portal=portal, name="Bia", email="bia@v.test", subject="Oi", message="Linha 1\nLinha 2")
     req = PropertyRequest.objects.create(
@@ -95,7 +95,7 @@ def test_todos_os_emails_renderizam(outbox, advertiser):
     assert "Aguardando ativação do plano" in htmls
 
 
-def test_resumo_do_lote_so_com_destinatario(outbox, advertiser, settings):
+def test_batch_summary_only_with_recipient(outbox, advertiser, settings):
     batch = XmlImportBatch.objects.create(origin=XmlImportBatch.Origin.CRON, status=XmlImportBatch.Status.SUCCESS, started_at=timezone.now())
 
     settings.XML_IMPORT_REPORT_EMAIL = ""

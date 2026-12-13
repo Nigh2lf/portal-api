@@ -69,8 +69,8 @@ class UserService:
             validated_data.pop("is_active", None)
 
         if password is not None:
-            admin_editando_outro = self._actor_is_admin() and self.actor.pk != instance.pk
-            if not admin_editando_outro and (not old_password or not instance.check_password(old_password)):
+            admin_editing_other = self._actor_is_admin() and self.actor.pk != instance.pk
+            if not admin_editing_other and (not old_password or not instance.check_password(old_password)):
                 raise serializers.ValidationError({"old_password": [_("Senha atual incorreta.")]})
             instance.set_password(password)
 

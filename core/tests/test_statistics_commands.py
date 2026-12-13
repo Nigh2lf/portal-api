@@ -55,7 +55,7 @@ def add_views(advertiser, when, count):
         PropertyView.objects.filter(pk=view.pk).update(created_at=when)
 
 
-def test_condensa_e_apaga_visualizacoes_antigas_sem_perder_o_total(advertiser):
+def test_condenses_and_deletes_old_views_keeping_the_total(advertiser):
     old, recent = months_ago(5), months_ago(1)
     add_views(advertiser, old, 3)
     add_views(advertiser, recent, 2)
@@ -76,7 +76,7 @@ def test_condensa_e_apaga_visualizacoes_antigas_sem_perder_o_total(advertiser):
     assert period["views"] == 3
 
 
-def test_periodo_sem_visualizacoes_nao_puxa_o_mes_inteiro(advertiser):
+def test_period_without_views_does_not_pull_the_whole_month(advertiser):
     recent = months_ago(1)
     add_views(advertiser, recent, 4)
     call_command("condense_statistics")
@@ -85,7 +85,7 @@ def test_periodo_sem_visualizacoes_nao_puxa_o_mes_inteiro(advertiser):
     assert AdvertiserStatsService(advertiser).period(day_without_views, day_without_views)["views"] == 0
 
 
-def test_relatorio_mensal_envia_uma_vez_por_mes(advertiser, mocker):
+def test_monthly_report_sends_once_a_month(advertiser, mocker):
     send = mocker.patch.object(portal_emails, "send_template_email", return_value=True)
     month = months_ago(1).strftime("%Y-%m")
 
@@ -98,7 +98,7 @@ def test_relatorio_mensal_envia_uma_vez_por_mes(advertiser, mocker):
         call_command("send_monthly_reports", "--month", month)
 
 
-def test_relatorio_mensal_dry_run_nao_envia(advertiser, mocker):
+def test_monthly_report_dry_run_does_not_send(advertiser, mocker):
     send = mocker.patch.object(portal_emails, "send_template_email", return_value=True)
     call_command("send_monthly_reports", "--dry-run")
     send.assert_not_called()

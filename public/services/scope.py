@@ -59,8 +59,8 @@ def photos_count_subquery():
     imóvel e do anunciante numa tabela temporária antes do LIMIT (6 s na busca
     de Petrópolis). A subconsulta é um lookup por índice por linha.
     """
-    contagem = PropertyPhoto.objects.filter(property=OuterRef("pk")).order_by().values("property").annotate(c=Count("id")).values("c")
-    return Coalesce(Subquery(contagem, output_field=IntegerField()), 0)
+    count = PropertyPhoto.objects.filter(property=OuterRef("pk")).order_by().values("property").annotate(c=Count("id")).values("c")
+    return Coalesce(Subquery(count, output_field=IntegerField()), 0)
 
 
 def has_photo_exists():

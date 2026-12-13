@@ -52,18 +52,18 @@ def advertisers(db):
     )
     plan = Plan.objects.create(name="Básico", slug="basico", property_limit=100, photo_limit=10)
     out = []
-    for nome in ("Ana", "Bia", "Caio"):
+    for name in ("Ana", "Bia", "Caio"):
         advertiser = Advertiser.objects.create(
             portal=portal,
             plan=plan,
             type=Advertiser.Type.AGENCY,
-            name=nome,
-            slug=nome.lower(),
-            email=f"{nome.lower()}@x.test",
+            name=name,
+            slug=name.lower(),
+            email=f"{name.lower()}@x.test",
             is_published=True,
         )
         AdvertiserIntegration.objects.create(
-            advertiser=advertiser, xml_url=f"https://x.test/{nome.lower()}.xml", is_active=True
+            advertiser=advertiser, xml_url=f"https://x.test/{name.lower()}.xml", is_active=True
         )
         out.append(advertiser)
     return out

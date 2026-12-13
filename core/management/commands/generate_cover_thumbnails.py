@@ -24,7 +24,7 @@ from __future__ import annotations
 from django.core.management.base import BaseCommand
 
 from core.models import Advertiser, PropertyPhoto
-from core.services.images import gerar_miniaturas_capa
+from core.services.images import generate_cover_thumbnails
 from core.services.public_cache import invalidation_batch
 from xml_import.services.lock import lock
 from xml_import.services.photos import process_cover_photos
@@ -106,11 +106,11 @@ class Command(BaseCommand):
         photos = list(
             covers.select_related("property").order_by("property__advertiser_id", "property_id")
         )
-        ok, failures = gerar_miniaturas_capa(
+        ok, failures = generate_cover_thumbnails(
             photos,
             workers=options["workers"],
             timeout=options["timeout"],
-            progresso=self._progress("todas"),
+            progress=self._progress("todas"),
         )
         self.stdout.write(
             self.style.SUCCESS(

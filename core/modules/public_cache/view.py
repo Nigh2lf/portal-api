@@ -43,9 +43,9 @@ class PublicCacheViewSet(BaseViewSet):
         """
         serializer = PublicCacheInvalidateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        dados = serializer.validated_data
-        if dados["items"]:
-            r = public_cache.invalidate(items=dados["items"], origin="manual", user=request.user.email, wait_site=True)
+        data = serializer.validated_data
+        if data["items"]:
+            r = public_cache.invalidate(items=data["items"], origin="manual", user=request.user.email, wait_site=True)
         else:
-            r = public_cache.invalidate(dados["scopes"] or None, dados["portal"] or None, origin="manual", user=request.user.email, wait_site=True)
+            r = public_cache.invalidate(data["scopes"] or None, data["portal"] or None, origin="manual", user=request.user.email, wait_site=True)
         return envelope_success(data=r, message="Cache limpo.")

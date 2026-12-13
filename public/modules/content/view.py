@@ -48,14 +48,14 @@ class PublicPostViewSet(PublicContentMixin, BaseViewSet):
         """
         portal = self.get_portal()
 
-        def montar():
+        def build():
             paginator = self.pagination_class()
             page = paginator.paginate_queryset(ContentService(portal).posts(), request, view=self)
-            dados = PublicPostListSerializer(page, many=True, context={"request": request}).data
-            return paginator.get_paginated_response(dados).data
+            data = PublicPostListSerializer(page, many=True, context={"request": request}).data
+            return paginator.get_paginated_response(data).data
 
         params = {"view": "posts", "page": request.query_params.get("page"), "page_size": request.query_params.get("page_size")}
-        return envelope_success(data=cached("content", montar, portal=portal.slug, params=params))
+        return envelope_success(data=cached("content", build, portal=portal.slug, params=params))
 
     def retrieve(self, request, portal_slug=None, slug=None):
         """
@@ -66,13 +66,13 @@ class PublicPostViewSet(PublicContentMixin, BaseViewSet):
         """
         portal = self.get_portal()
 
-        def montar():
+        def build():
             post = ContentService(portal).post_by_slug(slug)
             if post is None:
                 raise NotFound("Post não encontrado.")
             return PublicPostDetailSerializer(post, context={"request": request}).data
 
-        return envelope_success(data=cached("content", montar, portal=portal.slug, params={"view": "post", "slug": slug}))
+        return envelope_success(data=cached("content", build, portal=portal.slug, params={"view": "post", "slug": slug}))
 
 
 class PublicTipViewSet(PublicContentMixin, BaseViewSet):
@@ -90,5 +90,5 @@ class PublicTipViewSet(PublicContentMixin, BaseViewSet):
             envelope com `[{id, title, body, sort_order}]`
         """
         portal = self.get_portal()
-        dados = cached("content", lambda: PublicTipSerializer(ContentService(portal).tips(), many=True).data, portal=portal.slug, params={"view": "tips"})
-        return envelope_success(data=dados)
+        data = cached("content", lambda: PublicTipSerializer(ContentService(portal).tips(), many=True).data, portal=portal.slug, params={"view": "tips"})
+        return envelope_success(data=data)

@@ -113,8 +113,8 @@ class PublicPortalSerializer(serializers.ModelSerializer):
         return obj.show_city_filter or len(obj.portal_cities.all()) > 1
 
     def get_menu_items(self, obj):
-        itens = [m for m in obj.menu_items.all() if m.is_active]
-        return PublicMenuItemSerializer(sorted(itens, key=lambda m: m.sort_order), many=True).data
+        items = [m for m in obj.menu_items.all() if m.is_active]
+        return PublicMenuItemSerializer(sorted(items, key=lambda m: m.sort_order), many=True).data
 
 
 class PublicPropertyCardSerializer(serializers.ModelSerializer):
@@ -183,11 +183,11 @@ class PublicPropertyCardSerializer(serializers.ModelSerializer):
         return [f.name for f in obj.features.all()]
 
     def get_description_excerpt(self, obj):
-        texto = re.sub(r"<[^>]+>", " ", obj.description or "")
-        texto = re.sub(r"\s+", " ", texto).strip()
-        if len(texto) <= EXCERPT_LENGTH:
-            return texto
-        return texto[:EXCERPT_LENGTH].rsplit(" ", 1)[0] + "…"
+        text = re.sub(r"<[^>]+>", " ", obj.description or "")
+        text = re.sub(r"\s+", " ", text).strip()
+        if len(text) <= EXCERPT_LENGTH:
+            return text
+        return text[:EXCERPT_LENGTH].rsplit(" ", 1)[0] + "…"
 
 
 class PublicBannerSerializer(serializers.ModelSerializer):

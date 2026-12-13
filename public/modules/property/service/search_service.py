@@ -39,26 +39,26 @@ class SearchFilters:
 
     @classmethod
     def from_query(cls, params, default_page_size=30):
-        def inteiro(nome, minimo=None):
-            raw = params.get(nome)
+        def integer(name, minimum=None):
+            raw = params.get(name)
             if raw in (None, ""):
                 return None
             try:
-                valor = int(raw)
+                value = int(raw)
             except ValueError as exc:
-                raise ValidationError({nome: ["Informe um número inteiro."]}) from exc
-            if minimo is not None and valor < minimo:
-                raise ValidationError({nome: [f"Mínimo {minimo}."]})
-            return valor
+                raise ValidationError({name: ["Informe um número inteiro."]}) from exc
+            if minimum is not None and value < minimum:
+                raise ValidationError({name: [f"Mínimo {minimum}."]})
+            return value
 
-        def decimal(nome):
-            raw = params.get(nome)
+        def decimal(name):
+            raw = params.get(name)
             if raw in (None, ""):
                 return None
             try:
                 return Decimal(str(raw).replace(",", "."))
             except Exception as exc:  # noqa: BLE001 - Decimal lança InvalidOperation
-                raise ValidationError({nome: ["Informe um valor numérico."]}) from exc
+                raise ValidationError({name: ["Informe um valor numérico."]}) from exc
 
         purpose = (params.get("purpose") or "SALE").upper()
         if purpose not in PURPOSE_PRICE_FIELD:
@@ -69,30 +69,30 @@ class SearchFilters:
         ordering = params.get("ordering") or "recent"
         if ordering not in ORDERINGS:
             raise ValidationError({"ordering": ["Use recent, price_asc ou price_desc."]})
-        def counts(nome):
+        def counts(name):
             """`1,2,4` -> [1, 2, 4]; acima de 4 vira 4 (links antigos com `parking=6`)."""
-            valores = set()
-            for parte in str(params.get(nome) or "").split(","):
-                parte = parte.strip()
-                if parte.isdigit() and int(parte) >= 1:
-                    valores.add(min(int(parte), MAX_COUNT_OPTION))
-            return sorted(valores)
+            values = set()
+            for part in str(params.get(name) or "").split(","):
+                part = part.strip()
+                if part.isdigit() and int(part) >= 1:
+                    values.add(min(int(part), MAX_COUNT_OPTION))
+            return sorted(values)
 
-        def slugs(nome, maximo, rotulo):
-            lista = []
-            for parte in str(params.get(nome) or "").split(","):
-                parte = parte.strip()
-                if parte and parte not in lista:
-                    lista.append(parte)
-            if len(lista) > maximo:
-                raise ValidationError({nome: [f"Escolha no máximo {maximo} {rotulo}."]})
-            return lista
+        def slugs(name, maximum, label):
+            entries = []
+            for part in str(params.get(name) or "").split(","):
+                part = part.strip()
+                if part and part not in entries:
+                    entries.append(part)
+            if len(entries) > maximum:
+                raise ValidationError({name: [f"Escolha no máximo {maximum} {label}."]})
+            return entries
 
-        def area(nome):
-            valor = decimal(nome)
-            return valor if valor is not None and valor > 0 else None
+        def area(name):
+            value = decimal(name)
+            return value if value is not None and value > 0 else None
 
-        page_size = inteiro("page_size", 1) or default_page_size
+        page_size = integer("page_size", 1) or default_page_size
         return cls(
             purpose=purpose,
             property_types=slugs("property_type", MAX_PROPERTY_TYPES, "tipos de imóvel"),
@@ -108,7 +108,7 @@ class SearchFilters:
             code=(params.get("code") or "").strip() or None,
             advertiser=params.get("advertiser") or None,
             ordering=ordering,
-            page=inteiro("page", 1) or 1,
+            page=integer("page", 1) or 1,
             page_size=min(page_size, MAX_PAGE_SIZE),
         )
 
@@ -130,17 +130,17 @@ class SearchService:
                 qs = qs.filter(city__in=city_ids(self.portal)).order_by(
                     Case(When(city_id=self.portal.main_city_id, then=Value(0)), default=Value(1), output_field=IntegerField())
                 )
-            por_slug = {}
+            by_slug = {}
             for n in qs:
-                por_slug.setdefault(n.slug, n)
-            neighborhoods = [por_slug[s] for s in filters.neighborhoods if s in por_slug]
-            cidades = {n.city_id for n in neighborhoods}
-            if city is None and len(cidades) == 1:
+                by_slug.setdefault(n.slug, n)
+            neighborhoods = [by_slug[s] for s in filters.neighborhoods if s in by_slug]
+            cities = {n.city_id for n in neighborhoods}
+            if city is None and len(cities) == 1:
                 city = neighborhoods[0].city
         property_types = []
         if filters.property_types:
-            por_slug = {t.slug: t for t in PropertyType.objects.filter(slug__in=filters.property_types)}
-            property_types = [por_slug[s] for s in filters.property_types if s in por_slug]
+            by_slug = {t.slug: t for t in PropertyType.objects.filter(slug__in=filters.property_types)}
+            property_types = [by_slug[s] for s in filters.property_types if s in by_slug]
         return {
             "city": city,
             "neighborhoods": neighborhoods,
@@ -181,11 +181,11 @@ class SearchService:
         return qs
 
     @staticmethod
-    def _count_condition(campo, valores):
+    def _count_condition(field, values):
         """Quartos/vagas marcados: igualdade para 1 a 3 e `>= 4` para o "4+"."""
         cond = Q()
-        for n in valores:
-            cond |= Q(**{f"{campo}__gte": MAX_COUNT_OPTION}) if n >= MAX_COUNT_OPTION else Q(**{campo: n})
+        for n in values:
+            cond |= Q(**{f"{field}__gte": MAX_COUNT_OPTION}) if n >= MAX_COUNT_OPTION else Q(**{field: n})
         return cond
 
     def search(self, filters: SearchFilters):
@@ -211,19 +211,19 @@ class SearchService:
             total = qs.count()
         total_pages = max(1, -(-total // filters.page_size))
         page = min(max(1, filters.page), total_pages)
-        inicio = (page - 1) * filters.page_size
+        start = (page - 1) * filters.page_size
 
         # Duas etapas: (1) só os ids da página, ordenados — a tabela temporária que o
         # MySQL monta para ordenar por colunas calculadas fica estreita; (2) as linhas
         # completas (joins + fotos) só dos 30 imóveis. `has_photo` por EXISTS, nunca
         # por JOIN com fotos (ver `photos_count_subquery`).
         order = ORDERINGS[filters.ordering]
-        ordenado = qs.annotate(price_value=F(price_field), has_photo=has_photo_exists(), ad_rank=Property.ad_rank_expression()).order_by(
+        ordered = qs.annotate(price_value=F(price_field), has_photo=has_photo_exists(), ad_rank=Property.ad_rank_expression()).order_by(
             "-ad_rank", "-has_photo", order, "-updated_at"
         )
-        ids = list(ordenado.values_list("pk", flat=True)[inicio : inicio + filters.page_size])
-        por_id = {p.pk: p for p in with_card_data(Property.objects.filter(pk__in=ids)).annotate(price_value=F(price_field))}
-        results = [por_id[i] for i in ids if i in por_id]
+        ids = list(ordered.values_list("pk", flat=True)[start : start + filters.page_size])
+        by_id = {p.pk: p for p in with_card_data(Property.objects.filter(pk__in=ids)).annotate(price_value=F(price_field))}
+        results = [by_id[i] for i in ids if i in by_id]
         return {
             "results": results,
             "count": total,
@@ -258,16 +258,16 @@ class SearchService:
         """Mesmo tipo e cidade, preço mais próximo no mesmo objetivo."""
         purpose = "SALE" if prop.sale_price is not None else "RENT" if prop.rent_price is not None else "SEASONAL"
         price_field = PURPOSE_PRICE_FIELD[purpose]
-        preco = getattr(prop, price_field) or Decimal(0)
+        price = getattr(prop, price_field) or Decimal(0)
         # Duas etapas, como na busca: o banco escolhe os ids mais próximos e só eles
         # carregam joins, fotos e características (antes eram 200 imóveis e ~4.500 fotos para devolver 6).
         ids = list(
             visible_properties(self.portal)
             .exclude(pk=prop.pk)
             .filter(property_type_id=prop.property_type_id, city_id=prop.city_id, **{f"{price_field}__isnull": False})
-            .annotate(price_gap=Abs(F(price_field) - preco))
+            .annotate(price_gap=Abs(F(price_field) - price))
             .order_by("price_gap", "-updated_at")
             .values_list("pk", flat=True)[:limit]
         )
-        por_id = {p.pk: p for p in with_card_data(Property.objects.filter(pk__in=ids)).annotate(price_value=F(price_field))}
-        return [por_id[i] for i in ids if i in por_id]
+        by_id = {p.pk: p for p in with_card_data(Property.objects.filter(pk__in=ids)).annotate(price_value=F(price_field))}
+        return [by_id[i] for i in ids if i in by_id]

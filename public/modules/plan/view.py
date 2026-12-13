@@ -22,8 +22,8 @@ class PublicPlanViewSet(BaseViewSet):
         Returns:
             envelope com `[{id, slug, name, monthly_price, property_limit, ...}]`
         """
-        dados = cached("plans", lambda: PublicPlanSerializer(Plan.objects.filter(is_active=True).order_by("sort_order", "name"), many=True).data, params={"view": "plans"})
-        return envelope_success(data=dados)
+        data = cached("plans", lambda: PublicPlanSerializer(Plan.objects.filter(is_active=True).order_by("sort_order", "name"), many=True).data, params={"view": "plans"})
+        return envelope_success(data=data)
 
 
 class PublicAdPlacementViewSet(BaseViewSet):
@@ -40,5 +40,5 @@ class PublicAdPlacementViewSet(BaseViewSet):
         Returns:
             envelope com `[{code, name, page, kind, width, height, monthly_price, notes}]`
         """
-        dados = cached("plans", lambda: PublicAdPlacementSerializer(AdPlacement.objects.filter(is_active=True).order_by("code"), many=True).data, params={"view": "ad-placements"})
-        return envelope_success(data=dados)
+        data = cached("plans", lambda: PublicAdPlacementSerializer(AdPlacement.objects.filter(is_active=True).order_by("code"), many=True).data, params={"view": "ad-placements"})
+        return envelope_success(data=data)

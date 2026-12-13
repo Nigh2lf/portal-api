@@ -36,19 +36,19 @@ class PublicAdvertiserViewSet(BaseViewSet):
         """
         portal = self.get_portal()
 
-        def montar():
-            itens = attach_advertiser_totals(portal, visible_advertisers(portal).filter(has_realtor_page=True))
+        def build():
+            items = attach_advertiser_totals(portal, visible_advertisers(portal).filter(has_realtor_page=True))
             ctx = {"request": request}
             return {
-                "agencies": list(PublicAdvertiserSerializer([a for a in itens if a.type == Advertiser.Type.AGENCY], many=True, context=ctx).data),
-                "brokers": list(PublicAdvertiserSerializer([a for a in itens if a.type == Advertiser.Type.BROKER], many=True, context=ctx).data),
+                "agencies": list(PublicAdvertiserSerializer([a for a in items if a.type == Advertiser.Type.AGENCY], many=True, context=ctx).data),
+                "brokers": list(PublicAdvertiserSerializer([a for a in items if a.type == Advertiser.Type.BROKER], many=True, context=ctx).data),
             }
 
-        dados = cached("advertiser", montar, portal=portal.slug, params={"view": "list"})
+        data = cached("advertiser", build, portal=portal.slug, params={"view": "list"})
         # A ordem aleatória (rodízio entre anunciantes) é aplicada a cada requisição, fora do cache.
-        random.shuffle(dados["agencies"])
-        random.shuffle(dados["brokers"])
-        return envelope_success(data=dados)
+        random.shuffle(data["agencies"])
+        random.shuffle(data["brokers"])
+        return envelope_success(data=data)
 
     def retrieve(self, request, portal_slug=None, slug=None):
         """
@@ -59,11 +59,11 @@ class PublicAdvertiserViewSet(BaseViewSet):
         """
         portal = self.get_portal()
 
-        def montar():
+        def build():
             a = visible_advertisers(portal).filter(slug=slug, has_hotsite=True).first()
             if a is None:
                 raise NotFound("Anunciante não encontrado.")
             attach_advertiser_totals(portal, [a])
             return PublicAdvertiserSerializer(a, context={"request": request}).data
 
-        return envelope_success(data=cached("advertiser", montar, portal=portal.slug, params={"view": "detail", "slug": slug}))
+        return envelope_success(data=cached("advertiser", build, portal=portal.slug, params={"view": "detail", "slug": slug}))

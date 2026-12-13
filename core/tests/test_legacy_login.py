@@ -32,7 +32,7 @@ def migrated_advertiser(db):
     )
 
 
-def test_senha_do_legado_entra_e_vira_hash_do_django(api_client, migrated_advertiser):
+def test_legacy_password_logs_in_and_becomes_django_hash(api_client, migrated_advertiser):
     r = api_client.post(LOGIN_URL, {"email": "ana@x.test", "password": md5_upper("senha-antiga")}, format="json")
 
     assert r.status_code == 200, r.content
@@ -44,7 +44,7 @@ def test_senha_do_legado_entra_e_vira_hash_do_django(api_client, migrated_advert
     assert r.status_code == 200
 
 
-def test_senha_errada_nao_entra(api_client, migrated_advertiser):
+def test_wrong_password_does_not_log_in(api_client, migrated_advertiser):
     r = api_client.post(LOGIN_URL, {"email": "ana@x.test", "password": md5_upper("outra")}, format="json")
 
     assert r.status_code == 401
@@ -52,7 +52,7 @@ def test_senha_errada_nao_entra(api_client, migrated_advertiser):
     assert migrated_advertiser.legacy_password_md5 != ""
 
 
-def test_troca_de_senha_apaga_a_senha_do_legado(api_client, migrated_advertiser):
+def test_password_change_clears_legacy_password(api_client, migrated_advertiser):
     user = migrated_advertiser.user
     user.set_password(md5_upper("nova"))
     user.save(update_fields=["password"])

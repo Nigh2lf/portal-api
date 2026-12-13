@@ -63,8 +63,8 @@ class PublicPropertyRequestViewSet(PublicLeadMixin, BaseViewSet):
             envelope com `{id}`; 403 se o remetente estiver bloqueado
         """
         service = self._service()
-        pedido = service.create_property_request(self._validated(PublicPropertyRequestSerializer))
-        return envelope_success(data={"id": pedido.pk}, http_status=201)
+        submission = service.create_property_request(self._validated(PublicPropertyRequestSerializer))
+        return envelope_success(data={"id": submission.pk}, http_status=201)
 
 
 class PublicAdvertiserLeadViewSet(PublicLeadMixin, BaseViewSet):

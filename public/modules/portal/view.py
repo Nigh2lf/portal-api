@@ -45,11 +45,11 @@ class PublicPortalViewSet(BaseViewSet):
     def _portal_payload(self, slug):
         portal = self.get_portal(slug)
 
-        def montar():
+        def build():
             portal.total_properties = HomeService(portal).total_properties()
             return PublicPortalSerializer(portal, context={"request": self.request}).data
 
-        return cached("portal", montar, portal=slug, params={"view": "detail"})
+        return cached("portal", build, portal=slug, params={"view": "detail"})
 
     @staticmethod
     def _normalize_host(host):
@@ -67,23 +67,23 @@ class PublicPortalViewSet(BaseViewSet):
         Returns:
             slug do portal ou ``None``
         """
-        ativos = Portal.objects.filter(is_active=True)
-        variantes = [host, f"www.{host}"]
-        slug = ativos.filter(domain__in=variantes).values_list("slug", flat=True).first()
+        active_items = Portal.objects.filter(is_active=True)
+        variants = [host, f"www.{host}"]
+        slug = active_items.filter(domain__in=variants).values_list("slug", flat=True).first()
         if slug:
             return slug
-        for variante in variantes:
-            slug = ativos.filter(extra_domains__contains=variante).values_list("slug", flat=True).first()
+        for variant in variants:
+            slug = active_items.filter(extra_domains__contains=variant).values_list("slug", flat=True).first()
             if slug:
                 return slug
         return None
 
-    def _limit(self, default, maximo=MAX_LIMIT):
+    def _limit(self, default, maximum=MAX_LIMIT):
         try:
-            valor = int(self.request.query_params.get("limit", default))
+            value = int(self.request.query_params.get("limit", default))
         except (TypeError, ValueError) as exc:
             raise ValidationError({"limit": ["Informe um número."]}) from exc
-        return max(1, min(valor, maximo))
+        return max(1, min(value, maximum))
 
     def list(self, request):
         """
@@ -92,8 +92,8 @@ class PublicPortalViewSet(BaseViewSet):
         Returns:
             envelope com `[{id, slug, name, domain}]`
         """
-        dados = cached("portal", lambda: PublicPortalListSerializer(Portal.objects.filter(is_active=True), many=True).data, params={"view": "list"})
-        return envelope_success(data=dados)
+        data = cached("portal", lambda: PublicPortalListSerializer(Portal.objects.filter(is_active=True), many=True).data, params={"view": "list"})
+        return envelope_success(data=data)
 
     def retrieve(self, request, slug=None):
         """
@@ -130,13 +130,13 @@ class PublicPortalViewSet(BaseViewSet):
         """
         portal = self.get_portal(slug)
         limit = self._limit(12)
-        dados = cached(
+        data = cached(
             "home",
             lambda: PublicPropertyCardSerializer(HomeService(portal).featured(limit=limit), many=True, context={"request": request}).data,
             portal=slug,
             params={"view": "featured", "limit": limit},
         )
-        return envelope_success(data=dados)
+        return envelope_success(data=data)
 
     @action(detail=True, methods=["get"], url_path="top-searches")
     def top_searches(self, request, slug=None):
@@ -148,8 +148,8 @@ class PublicPortalViewSet(BaseViewSet):
         """
         portal = self.get_portal(slug)
         limit = self._limit(15)
-        dados = cached("home", lambda: HomeService(portal).top_searches(limit=limit), portal=slug, params={"view": "top-searches", "limit": limit})
-        return envelope_success(data=dados)
+        data = cached("home", lambda: HomeService(portal).top_searches(limit=limit), portal=slug, params={"view": "top-searches", "limit": limit})
+        return envelope_success(data=data)
 
     @action(detail=True, methods=["get"], url_path="top-neighborhoods")
     def top_neighborhoods(self, request, slug=None):
@@ -161,8 +161,8 @@ class PublicPortalViewSet(BaseViewSet):
         """
         portal = self.get_portal(slug)
         limit = self._limit(15)
-        dados = cached("home", lambda: HomeService(portal).top_neighborhoods(limit=limit), portal=slug, params={"view": "top-neighborhoods", "limit": limit})
-        return envelope_success(data=dados)
+        data = cached("home", lambda: HomeService(portal).top_neighborhoods(limit=limit), portal=slug, params={"view": "top-neighborhoods", "limit": limit})
+        return envelope_success(data=data)
 
     @action(detail=True, methods=["get"], url_path="banners")
     def banners(self, request, slug=None):
@@ -173,13 +173,13 @@ class PublicPortalViewSet(BaseViewSet):
             envelope com `[{id, home_image_url, inner_image_url}]`
         """
         portal = self.get_portal(slug)
-        dados = cached(
+        data = cached(
             "content",
             lambda: PublicBannerSerializer(HomeService(portal).banners(), many=True, context={"request": request}).data,
             portal=slug,
             params={"view": "banners"},
         )
-        return envelope_success(data=dados)
+        return envelope_success(data=data)
 
     @action(detail=True, methods=["get"], url_path="ads")
     def ads(self, request, slug=None):
@@ -196,13 +196,13 @@ class PublicPortalViewSet(BaseViewSet):
             raise ValidationError({"page": ["Valor inválido."]})
         if kind and kind not in AdPlacement.Kind.values:
             raise ValidationError({"kind": ["Valor inválido."]})
-        dados = cached(
+        data = cached(
             "content",
             lambda: PublicAdSerializer(HomeService(portal).ads(page=page, kind=kind), many=True, context={"request": request}).data,
             portal=slug,
             params={"view": "ads", "page": page, "kind": kind},
         )
-        return envelope_success(data=dados)
+        return envelope_success(data=data)
 
     @action(detail=True, methods=["get"], url_path="ads/(?P<ad_id>[0-9a-f-]{36})/click")
     def ad_click(self, request, slug=None, ad_id=None):
@@ -232,15 +232,15 @@ class PublicPortalViewSet(BaseViewSet):
 
     @staticmethod
     def _catalog_payload(portal):
-        dados = HomeService(portal).catalog()
-        bairros = []
-        for bairro, total in dados["neighborhoods"]:
-            item = PublicNeighborhoodSerializer(bairro).data
+        data = HomeService(portal).catalog()
+        neighborhoods = []
+        for neighborhood, total in data["neighborhoods"]:
+            item = PublicNeighborhoodSerializer(neighborhood).data
             item["total"] = total
-            bairros.append(item)
+            neighborhoods.append(item)
         return {
-            "property_types": PublicPropertyTypeSerializer(dados["property_types"], many=True).data,
-            "cities": PublicCitySerializer(dados["cities"], many=True).data,
-            "neighborhoods": bairros,
-            "features": PublicFeatureSerializer(dados["features"], many=True).data,
+            "property_types": PublicPropertyTypeSerializer(data["property_types"], many=True).data,
+            "cities": PublicCitySerializer(data["cities"], many=True).data,
+            "neighborhoods": neighborhoods,
+            "features": PublicFeatureSerializer(data["features"], many=True).data,
         }

@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 
 from core.models import PropertyPhoto, RejectedProperty, XmlImportError
-from core.services.images import gerar_miniaturas_capa
+from core.services.images import generate_cover_thumbnails
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +50,8 @@ def process_cover_photos(advertiser, run=None, *, workers=3, timeout=15, progres
         thumbnail="",
     ).select_related("property")
     failed: list = []
-    thumbnails, _ = gerar_miniaturas_capa(
-        covers, workers=workers, timeout=timeout, progresso=progress, failed=failed
+    thumbnails, _ = generate_cover_thumbnails(
+        covers, workers=workers, timeout=timeout, progress=progress, failed=failed
     )
     rejected = reject_without_cover(advertiser, failed, run)
     return {"miniaturas": thumbnails, "rejeitados_sem_foto": rejected}
