@@ -26,7 +26,8 @@ Query params: `search` (`name`, `slug`, `domain`), `is_active`, `main_city`
 `data`: `id`, `slug`, `name`, `domain`, `extra_domains` (lista de strings),
 `is_active`, `main_city`, `main_city_name`, `cities` (lista de UUID de `City`),
 `combined_portals` (lista de UUID de `Portal`), `show_city_filter`, `email`,
-`phone`, `whatsapp`, `address`, `seo_title`, `seo_description`, `seo_keywords`,
+`signup_notification_email` (quem recebe o aviso de novo cadastro de anunciante;
+vazio = `email`), `phone`, `whatsapp`, `address`, `seo_title`, `seo_description`, `seo_keywords`,
 `about_text`, `facebook_url`, `instagram_url`, `ga4_measurement_id`,
 `recaptcha_site_key`, `logo_url`, `logo_mobile_url`, `og_image_url`,
 `watermark_url`, `primary_color`, `secondary_color`, `realtors_page_slug`,
@@ -43,7 +44,7 @@ Obrigatórios: `slug` (único), `name`, `domain` (único), `main_city` (UUID),
 Opcionais: `extra_domains` (lista), `is_active` (default `true`), `cities`
 (lista de UUID — vira `PortalCity` na ordem enviada), `combined_portals`
 (lista de UUID; não pode conter o próprio portal), `show_city_filter`,
-`phone`, `whatsapp`, `address`, `seo_keywords`, `about_text`, `facebook_url`,
+`signup_notification_email`, `phone`, `whatsapp`, `address`, `seo_keywords`, `about_text`, `facebook_url`,
 `instagram_url`, `ga4_measurement_id`, `recaptcha_site_key`, `primary_color`,
 `secondary_color`, `realtors_page_slug` (default `imobiliarias`),
 `results_per_page` (default 30), `thumbnail_max_width` (360),

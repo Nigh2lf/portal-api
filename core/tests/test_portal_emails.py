@@ -95,6 +95,16 @@ def test_all_emails_render(outbox, advertiser):
     assert "Aguardando ativação do plano" in htmls
 
 
+def test_new_advertiser_notice_goes_to_signup_email(outbox, advertiser):
+    portal_emails.send_advertiser_welcome_emails(advertiser.pk)
+    assert [m.to_email for m in outbox] == ["imob@x.test", "contato@teresopolis.test"]
+
+    outbox.clear()
+    Portal.objects.filter(pk=advertiser.portal_id).update(signup_notification_email="cadastros@teresopolis.test")
+    portal_emails.send_advertiser_welcome_emails(advertiser.pk)
+    assert [m.to_email for m in outbox] == ["imob@x.test", "cadastros@teresopolis.test"]
+
+
 def test_batch_summary_only_with_recipient(outbox, advertiser, settings):
     batch = XmlImportBatch.objects.create(origin=XmlImportBatch.Origin.CRON, status=XmlImportBatch.Status.SUCCESS, started_at=timezone.now())
 

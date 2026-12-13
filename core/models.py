@@ -507,6 +507,12 @@ class Portal(LegacyIdMixin, AbstractModel):
     show_city_filter = models.BooleanField(default=False)
 
     email = models.EmailField(max_length=120)
+    signup_notification_email = models.EmailField(
+        max_length=120,
+        blank=True,
+        default="",
+        help_text="Recebe o aviso de novo cadastro de anunciante pelo site. Vazio: usa ``email``.",
+    )
     phone = models.CharField(max_length=30, blank=True, default="")
     whatsapp = models.CharField(max_length=30, blank=True, default="")
     address = models.CharField(max_length=300, blank=True, default="")
