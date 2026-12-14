@@ -7,6 +7,7 @@ Autenticação: header ``api-key``.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import logging
 import urllib.request
@@ -49,6 +50,28 @@ class BrevoEmailService(EmailService):
         return payload
 
     def send(self, message: EmailMessage) -> SendResult:
+        result = self._post(message)
+        if result or not self._sender_rejected(message, result):
+            return result
+        # Remetente do domínio do portal ainda não autenticado na Brevo: o e-mail não pode se perder.
+        logger.warning(
+            "Brevo recusou o remetente %s; reenviando com %s. Autentique o domínio na Brevo.",
+            message.sender_email,
+            self.sender_email,
+        )
+        fallback = self._post(dataclasses.replace(message, sender_email=""))
+        if fallback:
+            return dataclasses.replace(fallback, error=f"Remetente {message.sender_email} recusado; enviado com {self.sender_email}.")
+        return fallback
+
+    def _sender_rejected(self, message: EmailMessage, result: SendResult) -> bool:
+        """Recusa por remetente (domínio não autenticado/remetente inválido) com remetente próprio da mensagem."""
+        if not message.sender_email or message.sender_email.lower() == (self.sender_email or "").lower():
+            return False
+        error = result.error.lower()
+        return error.startswith(("brevo http 400", "brevo http 403")) and "sender" in error
+
+    def _post(self, message: EmailMessage) -> SendResult:
         data = json.dumps(self.build_payload(message)).encode("utf-8")
         req = urllib.request.Request(  # noqa: S310 - URL fixa da Brevo (ou settings)
             self.api_url,

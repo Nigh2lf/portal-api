@@ -31,8 +31,11 @@ send_template_email(
 
 `core/services/portal_emails.py` tem uma função por fluxo do legado. Todas usam a
 marca do portal (nome, logo, cor e e-mail de atendimento) e o nome do portal como
-remetente; com `EMAIL_SENDER_USE_PORTAL_ADDRESS=true`, o endereço também é o do
-portal (exige os domínios validados na Brevo). Os services chamam por
+remetente, com endereço no domínio principal do portal: `no-reply@<Portal.domain>`, com o
+domínio limpo (sem protocolo, `www.`, porta ou caminho). Se a Brevo recusar o remetente porque o
+domínio ainda não foi autenticado (SPF/DKIM), o e-mail é reenviado na hora com
+`EMAIL_SENDER_ADDRESS` e o log registra o aviso; autenticar o domínio na Brevo acaba com o
+reenvio. Os services chamam por
 `core.services.dispatch_log.dispatch_after_commit`: o visitante não espera o provedor.
 
 | Função | Destino | Legado |

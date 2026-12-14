@@ -372,10 +372,6 @@ BREVO_API_URL = os.getenv("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email"
 EMAIL_API_TIMEOUT = int(os.getenv("EMAIL_API_TIMEOUT", "10"))
 # Segredo do webhook de eventos da Brevo (POST /api/v1/public/webhooks/brevo/?token=...). Vazio = webhook desligado.
 BREVO_WEBHOOK_SECRET = os.getenv("BREVO_WEBHOOK_SECRET", "")
-# True: os e-mails de cada portal saem com o endereço do portal (ex.: contato@petropolisimoveis.com.br)
-# como remetente, como no legado. Exige o domínio de cada portal validado na Brevo (SPF/DKIM).
-# False: remetente EMAIL_SENDER_ADDRESS, com o nome do portal.
-EMAIL_SENDER_USE_PORTAL_ADDRESS = env_bool("EMAIL_SENDER_USE_PORTAL_ADDRESS", default=False)
 # E-mails, CRM e outras tarefas curtas rodam em thread depois do commit (core/services/background_tasks.py).
 BACKGROUND_TASKS_ENABLED = env_bool("BACKGROUND_TASKS_ENABLED", default=True)
 # Base para completar URLs de mídia relativas nos e-mails (só sem S3, em dev).

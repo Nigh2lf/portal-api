@@ -86,6 +86,7 @@ def test_all_emails_render(outbox, advertiser):
 
     htmls = "\n".join(m.html_content for m in outbox)
     assert all(m.sender_name == "Teresópolis Imóveis" for m in outbox)
+    assert all(m.sender_email == "no-reply@teresopolis.test" for m in outbox)
     assert "Linha 1<br>Linha 2" in htmls
     assert "R$ 1.500,00 a R$ 3.000,50" in htmls
     assert "Imob &amp; Cia" in htmls  # escapado
@@ -113,3 +114,24 @@ def test_batch_summary_only_with_recipient(outbox, advertiser, settings):
     settings.XML_IMPORT_REPORT_EMAIL = "equipe@x.test"
     assert portal_emails.send_import_batch_summary_email(batch, {"importados": 0}) == 1
     assert outbox[-1].to_email == "equipe@x.test"
+
+
+@pytest.mark.parametrize(
+    ("domain", "expected"),
+    [
+        ("serraimoveis.com", "no-reply@serraimoveis.com"),
+        ("www.serraimoveis.com", "no-reply@serraimoveis.com"),
+        ("https://www.PetropolisImoveis.com.br/", "no-reply@petropolisimoveis.com.br"),
+        ("http://teresopolisimoveis.com.br:443/cadastro?x=1", "no-reply@teresopolisimoveis.com.br"),
+        (" juizdeforaimoveis.com.br. ", "no-reply@juizdeforaimoveis.com.br"),
+        ("localhost", ""),
+        ("", ""),
+    ],
+)
+def test_sender_address_uses_main_domain(advertiser, domain, expected):
+    portal = advertiser.portal
+    portal.domain = domain
+    assert portal_emails.portal_sender_address(portal) == expected
+    sender = portal_emails.portal_sender(portal)
+    assert sender.get("sender_email", "") == expected
+    assert sender["sender_name"] == portal.name

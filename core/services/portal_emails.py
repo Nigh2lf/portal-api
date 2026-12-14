@@ -13,6 +13,7 @@ esperar o provedor. Cada e-mail vira uma linha em ``Dispatch`` (``core/services/
 from __future__ import annotations
 
 import logging
+import re
 
 from django.conf import settings
 from django.db.models import Q
@@ -51,13 +52,31 @@ def portal_email_context(portal: Portal | None, **extra) -> dict:
     return ctx
 
 
+def clean_domain(value: str) -> str:
+    """Só o domínio: sem protocolo, ``www.``, usuário, porta, caminho, query ou ponto final."""
+    domain = (value or "").strip().lower()
+    domain = re.sub(r"^[a-z][a-z0-9+.-]*://", "", domain)
+    domain = re.split(r"[/?#]", domain, maxsplit=1)[0]
+    domain = domain.rsplit("@", 1)[-1].split(":", 1)[0].strip(".")
+    return domain.removeprefix("www.")
+
+
+def portal_sender_address(portal: Portal | None) -> str:
+    """Remetente no domínio principal do portal: ``no-reply@<domínio>``; vazio se o domínio for inválido."""
+    domain = clean_domain(portal.domain if portal else "")
+    if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", domain):
+        return ""
+    return f"no-reply@{domain}"
+
+
 def portal_sender(portal: Portal | None) -> dict:
-    """Remetente com o nome do portal; o endereço do portal só com ``EMAIL_SENDER_USE_PORTAL_ADDRESS``."""
+    """Remetente com o nome do portal e o endereço no domínio do site (``portal_sender_address``)."""
     if portal is None:
         return {}
     sender = {"sender_name": portal.name}
-    if getattr(settings, "EMAIL_SENDER_USE_PORTAL_ADDRESS", False) and portal.email:
-        sender["sender_email"] = portal.email
+    address = portal_sender_address(portal)
+    if address:
+        sender["sender_email"] = address
     return sender
 
 
