@@ -68,6 +68,23 @@ class PropertyViewSet(BaseModelViewSet):
             )
         return queryset.prefetch_related(Prefetch("photos", queryset=photos), "features", "fees")
 
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if page is not None and self.action == "list":
+            PropertyService.attach_view_counts(page)
+        return page
+
+    def retrieve(self, request, *args, **kwargs):
+        """
+        Detalhe do imóvel com as visualizações no site (`views`)
+
+        Returns:
+            envelope com os dados do imóvel (ver docs/index.md)
+        """
+        instance = self.get_object()
+        instance.view_stats = PropertyService.view_stats(instance)
+        return envelope_success(data=self.get_serializer(instance).data)
+
     def create(self, request, *args, **kwargs):
         """
         Cria o imóvel com características e taxas; título/slug gerados quando ausentes

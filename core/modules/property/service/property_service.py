@@ -1,11 +1,16 @@
+from datetime import timedelta
+
 from django.db.models import Count, Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 
-from core.models import Property, PropertyFee, PropertyPhoto
+from core.models import Property, PropertyFee, PropertyPhoto, PropertyView
 from core.services import SluggedCrudService, unique_slug
 from core.services.images import ensure_cover_thumbnail
+
+RECENT_VIEWS_DAYS = 30
 
 PURPOSE_LABELS = (
     ("sale_price", "à venda"),
@@ -239,3 +244,50 @@ class PropertyService(SluggedCrudService):
             inactive=Count("id", filter=~on_air),
             of_xml_advertisers=Count("id", filter=Q(advertiser__integration__is_active=True)),
         )
+
+    @staticmethod
+    def attach_view_counts(properties):
+        """
+        Grava em cada imóvel ``views_count``: visualizações do detalhe no site ainda guardadas
+
+        Uma consulta agrupada só pelos ids recebidos (a página da listagem), em vez de subconsulta
+        por linha no queryset inteiro. O ``condense_statistics --purge-views`` apaga as
+        visualizações antigas, então o total vale desde a mais antiga que sobrou.
+
+        Args:
+            properties: lista de ``Property`` já carregada
+        """
+        ids = [prop.pk for prop in properties]
+        totals = (
+            dict(
+                PropertyView.objects.filter(property_id__in=ids)
+                .order_by()
+                .values_list("property_id")
+                .annotate(total=Count("id"))
+            )
+            if ids
+            else {}
+        )
+        for prop in properties:
+            prop.views_count = totals.get(prop.pk, 0)
+
+    @staticmethod
+    def view_stats(prop):
+        """
+        Visualizações do detalhe do imóvel no site
+
+        Args:
+            prop: imóvel
+
+        Returns:
+            dict com ``total`` (desde a visualização mais antiga ainda guardada), ``last_30_days``
+            e ``last_viewed_at`` (``None`` se nunca foi visto)
+        """
+        since = timezone.now() - timedelta(days=RECENT_VIEWS_DAYS)
+        views = PropertyView.objects.filter(property=prop)
+        stats = views.aggregate(
+            total=Count("id"),
+            last_30_days=Count("id", filter=Q(created_at__gte=since)),
+        )
+        last = views.order_by("-created_at").values_list("created_at", flat=True).first()
+        return {**stats, "last_viewed_at": last}

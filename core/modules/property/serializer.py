@@ -85,6 +85,12 @@ class PropertyPhotoReorderSerializer(serializers.Serializer):
     ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
 
 
+class PropertyViewStatsSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    last_30_days = serializers.IntegerField()
+    last_viewed_at = serializers.DateTimeField(allow_null=True)
+
+
 class PropertySerializer(serializers.ModelSerializer):
     custom_neighborhood_name = serializers.CharField(
         source="neighborhood_name", max_length=120, required=False, allow_blank=True
@@ -118,6 +124,7 @@ class PropertyListSerializer(serializers.ModelSerializer):
     city_name = serializers.CharField(source="city.name", read_only=True)
     neighborhood_name = serializers.SerializerMethodField()
     cover_photo_url = serializers.SerializerMethodField()
+    views_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Property
@@ -143,6 +150,7 @@ class PropertyListSerializer(serializers.ModelSerializer):
             "bedrooms",
             "parking_spaces",
             "cover_photo_url",
+            "views_count",
             "updated_at",
         )
 
@@ -165,6 +173,7 @@ class PropertyDetailSerializer(serializers.ModelSerializer):
     photos = PropertyPhotoSerializer(many=True, read_only=True)
     fees = PropertyFeeSerializer(many=True, read_only=True)
     cover_photo_url = serializers.SerializerMethodField()
+    views = PropertyViewStatsSerializer(source="view_stats", read_only=True, default=None)
 
     class Meta:
         model = Property
@@ -181,6 +190,7 @@ class PropertyDetailSerializer(serializers.ModelSerializer):
             "photos",
             "fees",
             "cover_photo_url",
+            "views",
             "imported_at",
             "legacy_id",
             "created_at",

@@ -15,6 +15,10 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Adicionado
+- Admin de imóveis (`/properties/`): a listagem traz `views_count` (visualizações do detalhe no
+  site, contadas numa consulta só para os ids da página) e o detalhe traz `views`
+  (`total`, `last_30_days`, `last_viewed_at`). O admin web mostra a coluna "Visualizações" e o
+  resumo acima do formulário do imóvel.
 - Cron do EC2 versionado em `scripts/cron/portal-api.cron` e instalado pelo `scripts/deploy.sh`
   como `/etc/cron.d/portal-api`: às 01:00, 02:00 e 03:00 (relógio do servidor) chama
   `salvartodosxml.php`, `salvartodosxmllocal.php` e `importarxml.php` do petropolisimoveis.com

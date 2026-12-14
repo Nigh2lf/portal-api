@@ -34,7 +34,9 @@ Query params: `search` (`reference_code`, `title`, `description`),
 vinculado ou o texto livre de "outro bairro"; `null` se nenhum), `sale_price`,
 `rent_price`, `seasonal_rent_price` (decimais ou `null`), `bedrooms`,
 `parking_spaces`, `cover_photo_url` (foto de capa ou a primeira; `null` sem
-fotos), `updated_at`.
+fotos), `views_count` (visualizações do detalhe no site ainda guardadas; contadas
+numa consulta só para os ids da página, por isso não entra em `ordering`),
+`updated_at`.
 
 ## GET /api/v1/properties/{id}/
 
@@ -49,7 +51,13 @@ fallback), `custom_neighborhood_name` (texto livre "outro bairro"),
 `Feature`), `photos[]` (`id`, `image_url`, `thumbnail_url`, `sort_order`,
 `is_cover`; ordenadas por `sort_order`), `fees[]` (`id`, `description`,
 `amount`, `period` = `MONTHLY` | `YEARLY` | `ONE_TIME`, `notes`),
-`cover_photo_url`, `imported_at`, `legacy_id`, `created_at`, `updated_at`.
+`cover_photo_url`, `views` (`total`, `last_30_days`, `last_viewed_at` ou `null`:
+visualizações do detalhe no site, de `PropertyView`), `imported_at`, `legacy_id`,
+`created_at`, `updated_at`.
+
+As visualizações contam desde a mais antiga ainda guardada: o
+`condense_statistics --purge-views` apaga as antigas e guarda só o total mensal por
+anunciante (`PropertyViewMonthly`), sem o recorte por imóvel.
 
 ## POST /api/v1/properties/
 
