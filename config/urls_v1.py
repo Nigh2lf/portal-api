@@ -35,6 +35,7 @@ from core.views import (
     PropertyRequestViewSet,
     PropertyTypeViewSet,
     PropertyViewSet,
+    PropertyViewStatsViewSet,
     PublicAssetViewSet,
     PublicCacheViewSet,
     RejectedPropertyViewSet,
@@ -80,6 +81,7 @@ router.register(r"contact-messages", ContactMessageViewSet, basename="contact-me
 router.register(r"property-requests", PropertyRequestViewSet, basename="property-request")
 router.register(r"advertiser-leads", AdvertiserLeadViewSet, basename="advertiser-lead")
 router.register(r"property-contact-clicks", PropertyContactClickViewSet, basename="property-contact-click")
+router.register(r"property-view-stats", PropertyViewStatsViewSet, basename="property-view-stats")
 router.register(r"rejected-submissions", RejectedSubmissionViewSet, basename="rejected-submission")
 router.register(r"dispatches", DispatchViewSet, basename="dispatch")
 router.register(r"xml-import-runs", XmlImportRunViewSet, basename="xml-import-run")

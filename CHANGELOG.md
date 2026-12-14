@@ -15,6 +15,11 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Adicionado
+- `GET /property-view-stats/` (`view_name` `property_view_stats`, módulo
+  `core/modules/property_view_stats/`): visualizações dos imóveis por dia (horário de Brasília) com
+  filtros de período (`start`/`end`, até 366 dias), anunciante e portal, totais e os 10 imóveis e
+  anunciantes mais vistos. Tela "Acessos aos imóveis" (`/acessos`) no admin web. A permissão nasce
+  com `manage.py seedpermissions`.
 - Admin de imóveis (`/properties/`): a listagem traz `views_count` (visualizações do detalhe no
   site, contadas numa consulta só para os ids da página) e o detalhe traz `views`
   (`total`, `last_30_days`, `last_viewed_at`). O admin web mostra a coluna "Visualizações" e o

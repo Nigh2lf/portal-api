@@ -21,6 +21,7 @@ from core.modules.property_contact_click.view import PropertyContactClickViewSet
 from core.modules.property_inquiry.view import PropertyInquiryViewSet
 from core.modules.property_request.view import PropertyRequestViewSet
 from core.modules.property_type.view import PropertyTypeViewSet
+from core.modules.property_view_stats.view import PropertyViewStatsViewSet
 from core.modules.public_cache.view import PublicCacheViewSet
 from core.modules.rejected_property.view import RejectedPropertyViewSet
 from core.modules.rejected_submission.view import RejectedSubmissionViewSet
@@ -55,6 +56,7 @@ __all__ = [
     "PropertyRequestViewSet",
     "PropertyTypeViewSet",
     "PropertyViewSet",
+    "PropertyViewStatsViewSet",
     "PublicAssetViewSet",
     "RejectedPropertyViewSet",
     "RejectedSubmissionViewSet",
