@@ -11,6 +11,7 @@ Toda resposta usa o envelope `{success, status, message, data, error}`.
 | Método | URL | Permissão |
 |---|---|---|
 | GET | `/api/v1/property-view-stats/` | `READ` |
+| GET | `/api/v1/property-view-stats/views/` | `READ` |
 
 ## GET /api/v1/property-view-stats/
 
@@ -36,6 +37,20 @@ Query params (todos opcionais):
   `advertiser` (UUID), `name`, `views`.
 
 Erros `400` em `start`: data inicial depois da final; período maior que 366 dias.
+
+## GET /api/v1/property-view-stats/views/
+
+Cada visualização de um dia, mais recente primeiro. Query params: `date`
+(`YYYY-MM-DD`, obrigatório, dia no horário de Brasília), `advertiser` (UUID),
+`portal` (UUID), `page`, `page_size` (até 100).
+
+`data.{count,total_pages,page,page_size,results}`; `results[]`: `id`, `created_at`
+(horário de Brasília, sem fuso), `property` (UUID ou `null` se o imóvel foi apagado),
+`property_reference_code`, `property_title` (`null` se apagado), `advertiser`,
+`advertiser_name`, `portal`, `portal_name`, `ip_address`, `is_mobile`, `referer`.
+
+Erro `400` sem `date`. Só a tabela de visualizações é paginada; imóvel, anunciante e
+portal são buscados depois, pelos ids da página.
 
 As visualizações apagadas pelo `condense_statistics --purge-views` não entram: o
 relatório só conta as linhas ainda guardadas.

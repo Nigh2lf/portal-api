@@ -33,7 +33,7 @@ class PropertyViewStatsService:
             "end": self.end.isoformat(),
             "total": total,
             "mobile_views": sum(day["mobile_views"] for day in days),
-            "properties_viewed": self._views()
+            "properties_viewed": self.views()
             .exclude(property__isnull=True)
             .values("property_id")
             .distinct()
@@ -44,7 +44,13 @@ class PropertyViewStatsService:
             "top_advertisers": [] if self.advertiser else self._top_advertisers(),
         }
 
-    def _views(self):
+    def views(self):
+        """
+        Visualizações do período e do recorte, sem ordenação
+
+        Returns:
+            QuerySet de ``PropertyView``
+        """
         lower = datetime.combine(self.start, time.min, tzinfo=STATS_TZ)
         upper = datetime.combine(self.end + timedelta(days=1), time.min, tzinfo=STATS_TZ)
         queryset = PropertyView.objects.filter(created_at__gte=lower, created_at__lt=upper)
@@ -56,7 +62,7 @@ class PropertyViewStatsService:
 
     def _daily(self):
         rows = (
-            self._views()
+            self.views()
             .annotate(day=TruncDate("created_at", tzinfo=STATS_TZ))
             .values("day")
             .annotate(views=Count("id"), mobile_views=Count("id", filter=Q(is_mobile=True)))
@@ -78,7 +84,7 @@ class PropertyViewStatsService:
 
     def _top_properties(self):
         rows = list(
-            self._views()
+            self.views()
             .values("property_id", "property_reference_code")
             .annotate(views=Count("id"))
             .order_by("-views")[:TOP_LIMIT]
@@ -108,7 +114,7 @@ class PropertyViewStatsService:
 
     def _top_advertisers(self):
         rows = list(
-            self._views()
+            self.views()
             .values("advertiser_id")
             .annotate(views=Count("id"))
             .order_by("-views")[:TOP_LIMIT]

@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from rest_framework import serializers
 
+from core.models import PropertyView
 from core.modules.property_view_stats.service.property_view_stats_service import STATS_TZ
 
 DEFAULT_DAYS = 30
@@ -29,3 +30,32 @@ class PropertyViewStatsQuerySerializer(serializers.Serializer):
         attrs["start"] = start
         attrs["end"] = end
         return attrs
+
+
+class PropertyViewDayQuerySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    advertiser = serializers.UUIDField(required=False)
+    portal = serializers.UUIDField(required=False)
+
+
+class PropertyViewListSerializer(serializers.ModelSerializer):
+    property_title = serializers.CharField(source="property.title", read_only=True, default=None)
+    advertiser_name = serializers.CharField(source="advertiser.name", read_only=True)
+    portal_name = serializers.CharField(source="portal.name", read_only=True)
+
+    class Meta:
+        model = PropertyView
+        fields = (
+            "id",
+            "created_at",
+            "property",
+            "property_reference_code",
+            "property_title",
+            "advertiser",
+            "advertiser_name",
+            "portal",
+            "portal_name",
+            "ip_address",
+            "is_mobile",
+            "referer",
+        )
