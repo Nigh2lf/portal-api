@@ -7,28 +7,27 @@ CRUD = ("create", "read", "update", "delete")
 
 def build_permissions(user):
     """
-    Monta o mapa de permissões CRUD do usuário, uma entrada por ``view_name``.
+    Monta o mapa das permissões CRUD concedidas ao usuário, uma entrada por ``view_name``.
+
+    Só entram telas e ações concedidas: ausência significa sem permissão. O mapa vai no
+    JWT, que o site grava em dois cookies (access e refresh); com as 34 telas e todas as
+    ações em ``false`` cada token passava de 3 KB e a resposta do login/cadastro estourava
+    o buffer de 4 KB do nginx (502).
 
     Args:
         user: usuário autenticado.
 
     Returns:
-        {"<view_name>": {"create": bool, "read": bool, "update": bool, "delete": bool}}
+        {"<view_name>": {"<ação concedida>": True, ...}}
     """
-    granted = set(
-        Permission.objects.filter(profiles__users=user, profiles__is_active=True).values_list(
-            "id", flat=True
-        )
-    )
-
-    tree = defaultdict(lambda: dict.fromkeys(CRUD, False))
-    for row in Permission.objects.filter(menu__view__isnull=False).values(
-        "id", "menu__view", "type"
-    ):
-        crud = tree[row["menu__view"]]
-        key = row["type"].lower()
-        if key in crud:
-            crud[key] = crud[key] or row["id"] in granted
+    tree = defaultdict(dict)
+    rows = Permission.objects.filter(
+        menu__view__isnull=False, profiles__users=user, profiles__is_active=True
+    ).values_list("menu__view", "type")
+    for view, kind in rows.distinct():
+        key = kind.lower()
+        if key in CRUD:
+            tree[view][key] = True
 
     return dict(tree)
 

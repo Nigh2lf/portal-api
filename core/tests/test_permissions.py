@@ -129,3 +129,30 @@ def test_without_view_read_delete_requires_delete_permission(user) -> None:
         CustomPermissionClass().has_permission(Mock(user=user, method="DELETE"), strict_view)
         is False
     )
+
+
+# --- Claim de permissões no JWT ----------------------------------------------
+
+
+@pytest.mark.django_db
+def test_build_permissions_lists_only_granted_actions() -> None:
+    """O mapa vai em dois cookies; telas e ações negadas ficam de fora (ausente = sem permissão)."""
+    from core.models import Menu, Permission, Profile, ProfilePermission, User, UserProfile
+    from core.modules.auth.service import build_permissions
+
+    granted_menu = Menu.objects.create(name="Imóveis", view="property")
+    other_menu = Menu.objects.create(name="Banners", view="banner")
+    read = Permission.objects.create(menu=granted_menu, name="ler", type="READ")
+    Permission.objects.create(menu=granted_menu, name="excluir", type="DELETE")
+    Permission.objects.create(menu=other_menu, name="ler banner", type="READ")
+
+    profile = Profile.objects.create(name="Teste")
+    ProfilePermission.objects.create(profile=profile, permission=read)
+    user = User.objects.create_user(email="perm@x.test", password="X")
+    assert build_permissions(user) == {}
+
+    UserProfile.objects.create(user=user, profile=profile)
+    assert build_permissions(user) == {"property": {"read": True}}
+
+    Profile.objects.filter(pk=profile.pk).update(is_active=False)
+    assert build_permissions(user) == {}
