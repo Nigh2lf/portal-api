@@ -11,7 +11,6 @@ from core.models import (
     Property,
     PropertyContactClick,
     PropertyPhoto,
-    PropertyView,
 )
 from core.services.deferred_writes import defer
 from core.services.public_cache import cached
@@ -25,6 +24,7 @@ from public.modules.property.serializer import (
 )
 from public.modules.property.service import PURPOSE_PRICE_FIELD, SearchFilters, SearchService
 from public.modules.property.service.inquiry_service import InquiryService
+from public.modules.property.service.view_service import record_view
 from public.services.bots import is_bot
 from public.services.scope import (
     attach_advertiser_totals,
@@ -92,10 +92,11 @@ class PublicPropertyViewSet(BaseViewSet):
             params={"view": "detail", "related": with_related},
         )
         if request.query_params.get("track", "1") != "0" and not is_bot(request):
+            # record_view aplica a trava: mesmo IP não reconta o imóvel dentro da janela (F5).
             defer(
-                PropertyView.objects.create,
+                record_view,
                 property_id=r["track"]["property_id"],
-                property_reference_code=r["track"]["reference_code"],
+                reference_code=r["track"]["reference_code"],
                 advertiser_id=r["track"]["advertiser_id"],
                 portal=portal,
                 ip_address=client_ip(request),
