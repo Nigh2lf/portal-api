@@ -135,10 +135,12 @@ REST_FRAMEWORK = {
     "VERSION_PARAM": "version",
     "COERCE_DECIMAL_TO_STRING": False,
     "DATETIME_FORMAT": "%Y-%m-%dT%H:%M:%S",
+    # Classes do core: com o contador no Valkey, cache fora do ar libera a requisição
+    # em vez de responder 500 (core/classes/throttling.py).
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
-        "rest_framework.throttling.ScopedRateThrottle",
+        "core.classes.throttling.AnonRateThrottle",
+        "core.classes.throttling.UserRateThrottle",
+        "core.classes.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": os.getenv("THROTTLE_ANON", "100/min"),
@@ -398,10 +400,14 @@ AUTHENTICATION_BACKENDS = [
 
 # ---------------------------------------------------------------------------
 # Cache das respostas públicas (core/services/public_cache.py).
-# Com REDIS_URL (Railway: ${{Redis.REDIS_URL}}; local: túnel ou Redis local) os dois
-# aliases vão para o Redis, compartilhado entre containers/workers. O Redis é dividido
-# com o trustimovel-api, por isso o KEY_PREFIX "portal". Sem REDIS_URL: dados em memória
-# do processo e versões em arquivo local, compartilhado pelos workers do mesmo container.
+# Com REDIS_URL os dois aliases vão para o Valkey/Redis, compartilhado por todos os
+# workers: o cache deixa de ser por processo e uma invalidação vale para a API inteira.
+# Em produção é o ElastiCache Serverless (Valkey) da AWS, que só aceita TLS — por isso o
+# esquema é rediss:// — e só responde de dentro da VPC. O KEY_PREFIX "portal" separa as
+# chaves de qualquer outra aplicação que venha a dividir o mesmo cache.
+# Sem REDIS_URL (dev): dados em memória do processo e versões em arquivo local,
+# compartilhado pelos workers do mesmo container.
+# `manage.py check_cache` testa o que estiver configurado.
 REDIS_URL = os.getenv("REDIS_URL")
 
 if REDIS_URL:

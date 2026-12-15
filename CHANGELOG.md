@@ -15,6 +15,17 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Alterado
+- Cache público no **ElastiCache Serverless (Valkey)** da AWS em produção: basta `REDIS_URL`
+  (`rediss://`, TLS obrigatório, só responde dentro da VPC) para os dois aliases de `CACHES`
+  saírem da memória do processo. O cache passa a ser um só para a API inteira — o mesmo dado
+  não é montado por cada worker e uma invalidação alcança todos. O limite de requisições também
+  passa a ser global (antes cada worker tinha a sua conta, e o limite real era o configurado
+  vezes o número de workers): as classes de throttle agora são as de `core/classes/throttling.py`.
+  Com o cache em outra máquina, nenhuma falha dele derruba a resposta: leitura e gravação do
+  `public_cache` e a contagem do throttle liberam o caminho e seguem (dado montado do banco), e
+  o aviso no log sai no máximo uma vez por minuto. A invalidação é a exceção útil: falhando, a
+  automática só loga (salvar um imóvel não pode quebrar) e a manual, da tela do admin, avisa
+  quem pediu. Script `ci-cd/valkey-cache.sh` (`--check`/`--apply`/`--off`) para o servidor.
 - Robô não conta mais como visita no site: `PropertyView` (detalhe do imóvel), `SearchLog` (busca,
   que alimenta "mais procurados") e `PropertyContactClick` deixam de ser gravados quando o
   `User-Agent` do visitante é de robô — buscador, raspador de IA, prévia de link, biblioteca HTTP
@@ -32,6 +43,9 @@ de qual versão deste boilerplate vocês saíram.
   para 1 ms; o índice ocupa 64 MB a cada 500 mil linhas.
 
 ### Adicionado
+- `manage.py check_cache`: testa os caches configurados (grava, lê, apaga, em uma chave e em
+  lote) e mostra o tempo de ida e volta. Serve para saber, de dentro da VPC, se o Valkey
+  responde antes de reiniciar a API.
 - `GET /property-view-stats/` (`view_name` `property_view_stats`, módulo
   `core/modules/property_view_stats/`): visualizações dos imóveis por dia (horário de Brasília) com
   filtros de período (`start`/`end`, até 366 dias), anunciante e portal, totais e os 10 imóveis e

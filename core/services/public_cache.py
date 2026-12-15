@@ -1,13 +1,15 @@
 """Cache das respostas públicas do site (app ``public``) com invalidação por versão.
 
-- Dados: cache ``default`` (memória do processo).
-- Versões: cache ``cache_versions`` (arquivo local), compartilhado pelos workers do
-  mesmo container. Invalidar = gravar uma versão nova; as chaves antigas deixam de
-  ser lidas e expiram sozinhas, sem varredura.
+- Dados: cache ``default``. Versões: cache ``cache_versions``. Invalidar = gravar uma
+  versão nova; as chaves antigas deixam de ser lidas e expiram sozinhas, sem varredura.
+- Com ``REDIS_URL`` os dois ficam no Valkey/Redis, compartilhados por todos os workers;
+  sem ela, em memória do processo e em arquivo local (ver ``config/settings.py``).
 - Site: cada invalidação avisa o portal-web (``SITE_REVALIDATE_URL``), que expira as
   tags equivalentes do cache do Next.
 
-Trocar para Redis no futuro é só apontar os dois aliases de ``CACHES`` para ele.
+Com o cache em outra máquina, toda leitura é rede: aqui nenhuma falha dele derruba a
+resposta — cache fora do ar vira falha de cache, e o valor é montado do banco. O preço é
+dado velho até a validade (no máximo 1 h, ver ``TIMEOUTS``) quando a invalidação não grava.
 """
 
 from __future__ import annotations
@@ -58,6 +60,9 @@ _MISS = object()
 _batch = threading.local()
 _builds: dict[str, list] = {}
 _builds_guard = threading.Lock()
+# Cache fora do ar inundaria o log: cada aviso sai no máximo uma vez por minuto.
+_WARN_INTERVAL = 60
+_warned: dict[str, float] = {}
 _request_hits: contextvars.ContextVar[list[bool] | None] = contextvars.ContextVar("public_cache_hits", default=None)
 
 
@@ -87,6 +92,15 @@ def _track(hit):
     hits = _request_hits.get()
     if hits is not None:
         hits.append(hit)
+
+
+def _warn(message):
+    """Avisa no log que o cache falhou, no máximo uma vez por minuto para cada mensagem."""
+    now = time.monotonic()
+    if now - _warned.get(message, 0) < _WARN_INTERVAL:
+        return
+    _warned[message] = now
+    logger.warning("public_cache: %s", message, exc_info=True)
 
 
 def is_enabled():
@@ -147,24 +161,41 @@ def cached(scope, builder, *, portal=None, params=None, item=None, timeout=None)
     try:
         versions = _versions().get_many(vkeys)
     except Exception:  # noqa: BLE001 - cache de versões indisponível não pode derrubar o site
-        logger.exception("public_cache: falha ao ler versões")
+        _warn("falha ao ler as versões")
         return builder()
     stamp = ".".join(str(versions.get(k, 0)) for k in vkeys)
     raw = json.dumps(params or {}, sort_keys=True, default=str)
     digest = hashlib.sha1(f"{scope}|{portal}|{item}|{raw}|{stamp}".encode(), usedforsecurity=False).hexdigest()
     key = f"pub:{scope}:{portal or '-'}:{digest}"
-    hit = _data().get(key, _MISS)
+    hit = _read(key)
     _track(hit is not _MISS)
     if hit is not _MISS:
         return hit
     with _single_build(key):
         # Quem esperou outra thread montar a mesma chave reaproveita o resultado dela.
-        hit = _data().get(key, _MISS)
+        hit = _read(key)
         if hit is not _MISS:
             return hit
         value = builder()
-        _data().set(key, value, timeout or TIMEOUTS.get(scope, 600))
+        _write(key, value, timeout or TIMEOUTS.get(scope, 600))
     return value
+
+
+def _read(key):
+    """Lê o valor guardado; cache fora do ar conta como falha de cache, não como erro."""
+    try:
+        return _data().get(key, _MISS)
+    except Exception:  # noqa: BLE001 - idem: a resposta é montada do banco
+        _warn("falha ao ler do cache de dados")
+        return _MISS
+
+
+def _write(key, value, timeout):
+    """Guarda o valor; cache fora do ar só custa montar de novo na próxima requisição."""
+    try:
+        _data().set(key, value, timeout)
+    except Exception:  # noqa: BLE001 - idem
+        _warn("falha ao gravar no cache de dados")
 
 
 def site_tags(scopes=None, portal=None):
@@ -246,12 +277,16 @@ def _record(entry):
     try:
         history = _versions().get(HISTORY_KEY) or []
         _versions().set(HISTORY_KEY, [entry, *history][:HISTORY_SIZE], None)
-    except Exception:  # noqa: BLE001
-        logger.exception("public_cache: falha ao gravar histórico")
+    except Exception:  # noqa: BLE001 - histórico é informativo; não pode derrubar a invalidação
+        _warn("falha ao gravar o histórico")
 
 
 def history():
-    return _versions().get(HISTORY_KEY) or []
+    try:
+        return _versions().get(HISTORY_KEY) or []
+    except Exception:  # noqa: BLE001 - a tela do admin abre mesmo com o cache fora do ar
+        _warn("falha ao ler o histórico")
+        return []
 
 
 def invalidate(scopes=None, portal=None, items=None, *, origin="auto", user=None, wait_site=False):
@@ -273,7 +308,13 @@ def invalidate(scopes=None, portal=None, items=None, *, origin="auto", user=None
     if getattr(_batch, "active", False):
         _batch.scopes.update(scopes or SCOPES)
         return {"tags": [], "site": None}
-    _bump(scopes, portal, items)
+    try:
+        _bump(scopes, portal, items)
+    except Exception:  # noqa: BLE001 - salvar um imóvel não pode falhar porque o cache caiu
+        logger.exception("public_cache: falha ao invalidar (dado velho até a validade)")
+        if origin == "manual":
+            # Quem pediu pela tela do admin precisa saber que não limpou.
+            raise
     # Detalhe de imóvel não fica no cache do Next; limpar só um imóvel não precisa avisar o site.
     tags = [] if items and not scopes and not portal else site_tags(scopes, portal)
     site = None
