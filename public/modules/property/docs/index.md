@@ -25,6 +25,7 @@ exato; 6 = seis ou mais), `price_min`, `price_max` (no preço do objetivo),
 `code` (contém), `ordering` (`recent` padrão, `price_asc`, `price_desc`),
 `page`, `page_size` (padrão `results_per_page` do portal, máx. 60),
 `track=0` para não registrar a busca em `SearchLog`.
+Robô também não entra no `SearchLog` (ver *Robôs*).
 
 Ordenação sempre começa por destaque e por ter foto, como no legado.
 
@@ -39,7 +40,7 @@ Erros `400` em `purpose`, `condominium`, `ordering`, `page`, `page_size`,
 
 ## GET .../properties/{slug}/
 
-Registra `PropertyView` (salvo `?track=0`).
+Registra `PropertyView` (salvo `?track=0` ou se for robô, ver *Robôs*).
 
 `data.property`: `id`, `reference_code`, `slug`, `title`, `ad_type` (`NORMAL` | `FEATURED` | `SUPER_FEATURED`; superdestaque vem antes de destaque na ordenação),
 `property_type` (`{id, name, slug}`), `city` (`{id, name, slug, state_code}`),
@@ -90,6 +91,16 @@ Depois do commit, em thread (legado: `Contactar.php`):
 
 Body: `property` (UUID) ou `advertiser` (UUID), `channel` (`PHONE` |
 `WHATSAPP`). Resposta `{ok: true}`.
+De robô responde `{ok: true}` sem gravar (ver *Robôs*).
+
+## Robôs
+
+Buscador, raspador e prévia de link não contam como visita: `PropertyView`,
+`SearchLog` e `PropertyContactClick` não são gravados quando o `User-Agent`
+do visitante é de robô (`public/services/bots.py`). O site **continua
+respondendo normalmente** a eles — o que muda é só o que a API grava.
+O `User-Agent` vem do visitante em `X-Visitor-User-Agent`
+(`core/middleware/visitor_ip.py`); vazio conta como visita.
 
 # Public Advertiser (imobiliárias)
 

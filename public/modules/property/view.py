@@ -25,6 +25,7 @@ from public.modules.property.serializer import (
 )
 from public.modules.property.service import PURPOSE_PRICE_FIELD, SearchFilters, SearchService
 from public.modules.property.service.inquiry_service import InquiryService
+from public.services.bots import is_bot
 from public.services.scope import (
     attach_advertiser_totals,
     cached_portal,
@@ -90,7 +91,7 @@ class PublicPropertyViewSet(BaseViewSet):
             item=key,
             params={"view": "detail", "related": with_related},
         )
-        if request.query_params.get("track", "1") != "0":
+        if request.query_params.get("track", "1") != "0" and not is_bot(request):
             defer(
                 PropertyView.objects.create,
                 property_id=r["track"]["property_id"],
@@ -234,6 +235,8 @@ class PublicPropertyViewSet(BaseViewSet):
         advertiser = prop.advertiser if prop else Advertiser.objects.filter(pk=data.get("advertiser")).first()
         if advertiser is None:
             raise ValidationError({"advertiser": ["Anunciante não encontrado."]})
+        if is_bot(request):
+            return envelope_success(data={"ok": True})
         PropertyContactClick.objects.create(
             property=prop,
             property_reference_code=prop.reference_code if prop else "",

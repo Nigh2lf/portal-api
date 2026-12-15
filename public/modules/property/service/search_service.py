@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from core.models import City, Neighborhood, Portal, Property, PropertyType, SearchLog
 from core.services.deferred_writes import defer
+from public.services.bots import is_bot
 from public.services.scope import city_ids, has_photo_exists, visible_properties, with_card_data
 
 PURPOSE_PRICE_FIELD = {"SALE": "sale_price", "RENT": "rent_price", "SEASONAL": "seasonal_rent_price"}
@@ -236,8 +237,8 @@ class SearchService:
         }
 
     def log(self, filters: SearchFilters, resolved, request):
-        """Alimenta "mais procurados"; só na primeira página, para não inflar com paginação."""
-        if filters.page != 1:
+        """Alimenta "mais procurados"; só na primeira página (paginação não conta) e só de gente."""
+        if filters.page != 1 or is_bot(request):
             return
         defer(
             SearchLog.objects.create,

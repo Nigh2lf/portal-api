@@ -15,6 +15,14 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Alterado
+- Robô não conta mais como visita no site: `PropertyView` (detalhe do imóvel), `SearchLog` (busca,
+  que alimenta "mais procurados") e `PropertyContactClick` deixam de ser gravados quando o
+  `User-Agent` do visitante é de robô — buscador, raspador de IA, prévia de link, biblioteca HTTP
+  ou monitoramento (`public/services/bots.py`). O site **continua respondendo normalmente** a eles:
+  barrar o Googlebot tiraria os imóveis das buscas; o que muda é só o que a API grava. `User-Agent`
+  vazio conta como visita de propósito, para uma quebra no repasse de `X-Visitor-User-Agent`
+  aparecer em vez de zerar calado. Nos User-Agents reais de 24 h de produção nenhum navegador foi
+  marcado como robô.
 - Relatório de acessos (`/property-view-stats/`): os imóveis mais vistos passam a ser agrupados só
   por `property_id` (incluir `property_reference_code` no `GROUP BY` obrigava o MySQL a ler as
   linhas); os imóveis apagados vêm somados numa linha só. Índice novo em `PropertyView`
