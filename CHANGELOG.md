@@ -14,6 +14,15 @@ de qual versão deste boilerplate vocês saíram.
 
 ## [Unreleased]
 
+### Alterado
+- Relatório de acessos (`/property-view-stats/`): os imóveis mais vistos passam a ser agrupados só
+  por `property_id` (incluir `property_reference_code` no `GROUP BY` obrigava o MySQL a ler as
+  linhas); os imóveis apagados vêm somados numa linha só. Índice novo em `PropertyView`
+  (`-created_at` + `property` + `advertiser` + `is_mobile`, migration `0013`): sem ele todas as
+  consultas da tela varrem a tabela inteira, porque os índices existentes começam por anunciante
+  ou por imóvel. Medido com 500 mil linhas: tela de 965 ms para 388 ms e lista do dia de 248 ms
+  para 1 ms; o índice ocupa 64 MB a cada 500 mil linhas.
+
 ### Adicionado
 - `GET /property-view-stats/` (`view_name` `property_view_stats`, módulo
   `core/modules/property_view_stats/`): visualizações dos imóveis por dia (horário de Brasília) com

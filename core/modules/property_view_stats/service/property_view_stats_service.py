@@ -83,9 +83,13 @@ class PropertyViewStatsService:
         return days
 
     def _top_properties(self):
+        # Agrupa só por ``property_id``: incluir ``property_reference_code`` no GROUP BY obriga o
+        # MySQL a ler as linhas (o código não cabe no índice) e dobra o tempo da consulta. Os
+        # imóveis apagados (FK SET_NULL) caem todos numa linha sem código, que o site mostra como
+        # "Imóvel excluído".
         rows = list(
             self.views()
-            .values("property_id", "property_reference_code")
+            .values("property_id")
             .annotate(views=Count("id"))
             .order_by("-views")[:TOP_LIMIT]
         )
@@ -98,13 +102,11 @@ class PropertyViewStatsService:
         }
         result = []
         for row in rows:
-            # Imóvel apagado fica sem FK (SET_NULL) e é identificado só pelo código.
             detail = details.get(row["property_id"], {})
             result.append(
                 {
                     "property": row["property_id"],
-                    "reference_code": detail.get("reference_code")
-                    or row["property_reference_code"],
+                    "reference_code": detail.get("reference_code", ""),
                     "title": detail.get("title", ""),
                     "advertiser_name": detail.get("advertiser__name", ""),
                     "views": row["views"],

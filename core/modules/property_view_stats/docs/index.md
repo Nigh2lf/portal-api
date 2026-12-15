@@ -31,8 +31,10 @@ Query params (todos opcionais):
 - `daily_average` (float, 1 casa): `total` / dias do período.
 - `days[]`: um item por dia do período, inclusive os sem visualização:
   `date` (`YYYY-MM-DD`), `views`, `mobile_views`.
-- `top_properties[]` (até 10, mais vistos primeiro): `property` (UUID ou `null` se o
-  imóvel foi apagado), `reference_code`, `title`, `advertiser_name`, `views`.
+- `top_properties[]` (até 10, mais vistos primeiro): `property` (UUID), `reference_code`,
+  `title`, `advertiser_name`, `views`. Agrupa só por imóvel: as visualizações de imóveis
+  já apagados (FK `SET_NULL`) vêm somadas numa única linha com `property`, `reference_code`
+  e `title` vazios, que o admin mostra como "Imóvel excluído".
 - `top_advertisers[]` (até 10, mais vistos primeiro; `[]` quando há `advertiser`):
   `advertiser` (UUID), `name`, `views`.
 
