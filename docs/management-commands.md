@@ -93,6 +93,18 @@ próprio e não aparecem no `seedpermissions`.
 python manage.py seed_advertiser_profile   # idempotente
 ```
 
+## `seed_admin_profile`
+
+Cria o perfil `ADMINISTRADOR` e vincula todas as `Permission` já cadastradas —
+backfill de quem já existia antes do signal `core/signals_admin_profile.py`,
+que a partir de agora vincula sozinho toda `Permission` nova. Rode uma vez em
+cada ambiente (local e produção) depois do deploy desta mudança; depois disso
+não precisa rodar de novo.
+
+```bash
+python manage.py seed_admin_profile   # idempotente
+```
+
 ## Comandos nativos úteis
 
 | Comando | Quando |

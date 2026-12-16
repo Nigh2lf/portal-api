@@ -15,6 +15,11 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Alterado
+- Visualização de imóvel não reconta o mesmo IP: no detalhe (`PropertyView`), o mesmo IP só
+  conta uma vez por imóvel a cada 30 min, então apertar F5 não enche mais o contador. A trava
+  fica no cache (`cache.add`, atômico), em `public/modules/property/service/view_service.py`;
+  com o Valkey compartilhado vale para a API inteira. Cache fora do ar conta a visualização
+  (perder a trava por uns segundos é melhor que perder visualizações de verdade). IP vazio conta.
 - Cache público no **ElastiCache Serverless (Valkey)** da AWS em produção: basta `REDIS_URL`
   (`rediss://`, TLS obrigatório, só responde dentro da VPC) para os dois aliases de `CACHES`
   saírem da memória do processo. O cache passa a ser um só para a API inteira — o mesmo dado

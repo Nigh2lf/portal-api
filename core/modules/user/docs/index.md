@@ -22,11 +22,15 @@ As actions marcadas **pública** dispensam token.
 
 ## GET /api/v1/users/
 
-Query params: `search` (`id`, `email`, `name`), `ordering`, `page`, `page_size`.
-Só usuários não deletados (`deleted_at IS NULL`).
+Query params: `search` (`id`, `email`, `name`), `ordering`, `page`, `page_size`,
+`bucket` (opcional: `clients` lista só os logins de anunciante — perfil
+`ANUNCIANTE`; sem o parâmetro, só a equipe interna, isto é, quem **não** tem
+esse perfil — é a aba "Usuários" do admin). Só usuários não deletados
+(`deleted_at IS NULL`).
 
 `data.results[]`: `id`, `email`, `name`, `profile_image`, `is_active`, `role`,
-`created_at`.
+`advertiser_id` (id do `Advertiser` vinculado, ou `null` para quem não é
+anunciante), `created_at`.
 
 ## GET /api/v1/users/{id}/
 
@@ -43,6 +47,11 @@ validadores do Django), `name`, `profile_image`, `profiles` (lista de UUID de
 tem `role=ADMIN`**; para os demais o usuário nasce `role=USER`, `is_active=True`.
 `is_staff` é sempre `False`.
 
+`role=ADMIN` ignora `profiles` e vincula só o perfil `ADMINISTRADOR` (acesso
+completo a toda tela, automático — ver `core/services/admin_access.py`).
+`role=USER` usa a lista enviada, descartando os perfis reservados
+(`ADMINISTRADOR`, `ANUNCIANTE`): eles nunca são escolhidos manualmente aqui.
+
 Com `EMAIL_VERIFICATION_REQUIRED=True` o cadastro gera o código e envia o e-mail
 de verificação; caso contrário envia o welcome. Falha no envio não derruba o
 cadastro.
@@ -58,7 +67,9 @@ Body: `email`, `name`, `profile_image`, `profiles`, `password` + `old_password`.
 `error.old_password`. Exceção: um solicitante `ADMIN` alterando **outro**
 usuário pode enviar `password` sem `old_password`. `role` e `is_active` só são
 gravados por solicitante `ADMIN`. Enviar `profiles` substitui a lista inteira de
-vínculos. `id`, `created_at` e `updated_at` são read-only.
+vínculos — mesma regra de `role` do `POST` acima (Administrador força o perfil
+completo automático; Usuário descarta os perfis reservados). `id`,
+`created_at` e `updated_at` são read-only.
 
 ## DELETE /api/v1/users/{id}/
 
@@ -72,7 +83,9 @@ passa pela permissão de menu.
 
 ## GET /api/v1/users/lookup-profile/
 
-`data`: `[{"key": <uuid do Profile>, "value": <nome>}]`, só profiles ativos.
+`data`: `[{"key": <uuid do Profile>, "value": <nome>}]`, profiles ativos,
+exceto `ADMINISTRADOR` e `ANUNCIANTE` (geridos automaticamente pelo Papel e
+pelo cadastro de Anunciante).
 
 ## POST /api/v1/users/forgot-password/
 

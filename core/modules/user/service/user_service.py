@@ -11,10 +11,15 @@ from rest_framework import serializers
 
 from core.models import User, UserProfile
 from core.services import (
+    ADMIN_PROFILE_NAME,
+    ADVERTISER_PROFILE_NAME,
+    get_admin_profile,
     send_email_forgot_password,
     send_email_verification_code,
     send_email_welcome,
 )
+
+RESERVED_PROFILE_NAMES = {ADMIN_PROFILE_NAME, ADVERTISER_PROFILE_NAME}
 
 FORGOT_PASSWORD_TTL = timedelta(hours=1)
 
@@ -44,8 +49,7 @@ class UserService:
         user.set_password(password)
         user.save()
 
-        if profiles:
-            self._sync_profiles(user, profiles)
+        self._sync_profiles(user, self._resolve_profiles(role, profiles))
         self._send_signup_email(user)
         return user
 
@@ -78,8 +82,8 @@ class UserService:
             setattr(instance, field, value)
         instance.save()
 
-        if profiles is not None:
-            self._sync_profiles(instance, profiles)
+        if profiles is not None or instance.role == User.Role.ADMIN:
+            self._sync_profiles(instance, self._resolve_profiles(instance.role, profiles))
         return instance
 
     def request_password_reset(self, email, site_url=""):
@@ -206,6 +210,28 @@ class UserService:
         UserProfile.objects.bulk_create(
             [UserProfile(user=user, profile=profile) for profile in profiles]
         )
+
+    @staticmethod
+    def _resolve_profiles(role, profiles):
+        """
+        Decide os profiles a vincular conforme o Papel
+
+        Administrador sempre fica só com o perfil completo (ADMINISTRADOR),
+        ignorando o que foi enviado — é automático, não se escolhe tela por
+        tela. Usuário usa a lista enviada, descartando os perfis reservados
+        (ADMINISTRADOR, ANUNCIANTE), que são geridos à parte e nunca por
+        escolha manual nesta tela.
+
+        Args:
+            role: `User.Role` já resolvido (ADMIN/USER)
+            profiles: lista de `Profile` enviada pelo formulário (ou `None`)
+
+        Returns:
+            list[Profile]
+        """
+        if role == User.Role.ADMIN:
+            return [get_admin_profile()]
+        return [p for p in (profiles or []) if p.name not in RESERVED_PROFILE_NAMES]
 
     @staticmethod
     def _active_user(email):

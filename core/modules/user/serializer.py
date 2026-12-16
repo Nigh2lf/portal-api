@@ -44,6 +44,9 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserListSerializer(serializers.ModelSerializer):
+    # Só vem preenchido para quem tem Advertiser vinculado (aba Clientes do admin).
+    advertiser_id = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
@@ -53,8 +56,13 @@ class UserListSerializer(serializers.ModelSerializer):
             "profile_image",
             "is_active",
             "role",
+            "advertiser_id",
             "created_at",
         )
+
+    def get_advertiser_id(self, obj):
+        advertiser = getattr(obj, "advertiser_profile", None)
+        return advertiser.pk if advertiser else None
 
 
 class UserDetailSerializer(serializers.ModelSerializer):

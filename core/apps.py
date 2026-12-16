@@ -10,10 +10,12 @@ class CoreConfig(AppConfig):
         # Registra os system checks de segurança (auditoria de permissões em ViewSets).
         from core import (
             checks,  # noqa: F401
+            signals_admin_profile,
             signals_public_cache,
         )
 
         signals_public_cache.connect()
+        signals_admin_profile.connect()
 
         # Auditoria de mudanças em models (CREATE/UPDATE/DELETE).
         if getattr(settings, "MODEL_AUDIT_ENABLED", False):

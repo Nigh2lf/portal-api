@@ -1,3 +1,4 @@
+from .admin_access import ADMIN_PROFILE_NAME, get_admin_profile, grant_full_access
 from .advertiser_access import (
     ADVERTISER_PROFILE_NAME,
     get_advertiser_profile,
@@ -13,6 +14,9 @@ from .services_emails import (
 from .slug import SluggedCrudService, unique_slug
 
 __all__ = [
+    "ADMIN_PROFILE_NAME",
+    "get_admin_profile",
+    "grant_full_access",
     "ADVERTISER_PROFILE_NAME",
     "get_advertiser_profile",
     "grant_advertiser_access",

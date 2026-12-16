@@ -40,7 +40,9 @@ Erros `400` em `purpose`, `condominium`, `ordering`, `page`, `page_size`,
 
 ## GET .../properties/{slug}/
 
-Registra `PropertyView` (salvo `?track=0` ou se for robô, ver *Robôs*).
+Registra `PropertyView` (salvo `?track=0` ou se for robô, ver *Robôs*). O mesmo IP só conta
+uma vez por imóvel a cada 30 min (apertar F5 não aumenta o contador); a trava fica no cache
+(`public/modules/property/service/view_service.py`).
 
 `data.property`: `id`, `reference_code`, `slug`, `title`, `ad_type` (`NORMAL` | `FEATURED` | `SUPER_FEATURED`; superdestaque vem antes de destaque na ordenação),
 `property_type` (`{id, name, slug}`), `city` (`{id, name, slug, state_code}`),

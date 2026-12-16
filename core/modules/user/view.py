@@ -19,6 +19,7 @@ from core.modules.user.serializer import (
 )
 from core.modules.user.service import UserService
 from core.serializers import ProfileLookupSerializer
+from core.services import ADMIN_PROFILE_NAME, ADVERTISER_PROFILE_NAME
 
 
 class UserViewSet(BaseModelViewSet):
@@ -57,7 +58,16 @@ class UserViewSet(BaseModelViewSet):
         return UserSerializer
 
     def get_queryset(self):
-        return User.objects.filter(deleted_at__isnull=True)
+        """``?bucket=clients`` lista os logins de anunciante; sem o parâmetro,
+        só a equipe interna (sem perfil ANUNCIANTE) — ver docs/index.md.
+
+        ``select_related("advertiser_profile")`` evita 1 query por linha na
+        listagem só para resolver o campo ``advertiser_id`` do serializer.
+        """
+        qs = User.objects.filter(deleted_at__isnull=True).select_related("advertiser_profile")
+        if self.request.query_params.get("bucket") == "clients":
+            return qs.filter(user_profiles__profile__name=ADVERTISER_PROFILE_NAME).distinct()
+        return qs.exclude(user_profiles__profile__name=ADVERTISER_PROFILE_NAME)
 
     def create(self, request, *args, **kwargs):
         """
@@ -145,12 +155,16 @@ class UserViewSet(BaseModelViewSet):
     @action(detail=False, methods=["get"], url_path="lookup-profile")
     def lookup_profile(self, request):
         """
-        Lista os profiles ativos para preencher selects do formulário de usuário
+        Lista os profiles ativos para preencher o seletor manual do formulário de
+        usuário; não inclui ADMINISTRADOR nem ANUNCIANTE — são geridos pelo Papel
+        (Administrador) e pelo cadastro de Anunciante, nunca por escolha manual aqui.
 
         Returns:
             envelope com `[{key, value}]`
         """
-        profiles = Profile.objects.filter(is_active=True)
+        profiles = Profile.objects.filter(is_active=True).exclude(
+            name__in=[ADMIN_PROFILE_NAME, ADVERTISER_PROFILE_NAME]
+        )
         serializer = ProfileLookupSerializer(profiles, many=True)
         return envelope_success(data=serializer.data)
 
