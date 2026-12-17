@@ -1,0 +1,79 @@
+{% extends "_base.html" %}
+{% comment %}
+Interesse em um imóvel ("Fale com o anunciante").
+
+Variáveis: lead_name, lead_email, lead_phone, phone_url, preferences, message, code,
+property (title, image_url, prices [{label, value}], specs), property_url, email_url,
+whatsapp_url, inbox_url, footer_note.
+{% endcomment %}
+
+{% block content %}
+  <p class="text-muted" style="margin:0 0 6px;font-size:13px;line-height:1.4;color:#64748b;">Novo contato pelo {{ brand_name }}</p>
+  <h1 class="h1 text-strong" style="margin:0 0 20px;font-size:24px;line-height:1.3;color:#0f172a;font-weight:700;">{{ lead_name }} tem interesse no seu imóvel{% if not property and code %} {{ code }}{% endif %}</h1>
+
+  {% if property %}
+    <table role="presentation" class="bg-soft border-soft" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f8fafc" style="margin:0 0 24px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;border-collapse:separate;">
+      <tr>
+        {% if property.image_url %}
+          <td class="stack" width="180" valign="top" style="width:180px;padding:14px 0 14px 14px;">
+            <a href="{{ property_url }}"><img class="stack-img" src="{{ property.image_url }}" alt="Foto do imóvel {{ code }}" width="180" style="display:block;width:180px;height:auto;border-radius:6px;"></a>
+          </td>
+        {% endif %}
+        <td class="stack" valign="top" style="padding:14px 16px;">
+          <p class="text-muted" style="margin:0 0 4px;font-size:12px;line-height:1.4;color:#64748b;">Código {{ code }}</p>
+          <p class="text-strong" style="margin:0 0 8px;font-size:16px;line-height:1.4;font-weight:600;color:#0f172a;">{{ property.title }}</p>
+          {% for price in property.prices %}
+            <p class="text-strong" style="margin:0 0 4px;font-size:16px;line-height:1.4;font-weight:700;color:#0f172a;">{{ price.value }} <span class="text-muted" style="font-size:13px;font-weight:400;color:#64748b;">{{ price.label }}</span></p>
+          {% endfor %}
+          {% if property.specs %}
+            <p class="text-muted" style="margin:0 0 4px;font-size:13px;line-height:1.5;color:#64748b;">{{ property.specs }}</p>
+          {% endif %}
+          <p style="margin:8px 0 0;font-size:14px;line-height:1.4;"><a class="text-link" href="{{ property_url }}" style="color:{{ primary_color }};font-weight:600;text-decoration:underline;">Ver o imóvel no portal</a></p>
+        </td>
+      </tr>
+    </table>
+  {% endif %}
+
+  {% if message %}
+    <p class="text-strong" style="margin:0 0 8px;font-size:15px;line-height:1.4;font-weight:600;color:#0f172a;">Mensagem</p>
+    <p class="text-body" style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#1f2937;">{{ message|linebreaksbr }}</p>
+  {% endif %}
+
+  <p class="text-strong" style="margin:0 0 4px;font-size:15px;line-height:1.4;font-weight:600;color:#0f172a;">Dados para contato</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-collapse:collapse;">
+    {% if lead_phone %}
+      <tr>
+        <td class="text-muted border-soft" valign="top" width="110" style="width:110px;padding:10px 12px 10px 0;border-bottom:1px solid #e2e8f0;font-size:14px;line-height:1.5;color:#64748b;">Telefone</td>
+        <td class="text-strong border-soft" valign="top" style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:16px;line-height:1.5;font-weight:600;color:#0f172a;">{% if phone_url %}<a class="text-link" href="{{ phone_url }}" style="color:{{ primary_color }};text-decoration:none;">{{ lead_phone }}</a>{% else %}{{ lead_phone }}{% endif %}</td>
+      </tr>
+    {% endif %}
+    <tr>
+      <td class="text-muted border-soft" valign="top" width="110" style="width:110px;padding:10px 12px 10px 0;border-bottom:1px solid #e2e8f0;font-size:14px;line-height:1.5;color:#64748b;">E-mail</td>
+      <td class="text-strong border-soft" valign="top" style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:16px;line-height:1.5;font-weight:600;color:#0f172a;word-break:break-word;"><a class="text-link" href="{{ email_url }}" style="color:{{ primary_color }};text-decoration:none;">{{ lead_email }}</a></td>
+    </tr>
+    {% if preferences %}
+      <tr>
+        <td class="text-muted border-soft" valign="top" width="110" style="width:110px;padding:10px 12px 10px 0;border-bottom:1px solid #e2e8f0;font-size:14px;line-height:1.5;color:#64748b;">Prefere</td>
+        <td class="text-body border-soft" valign="top" style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:15px;line-height:1.5;color:#1f2937;">{{ preferences }}</td>
+      </tr>
+    {% endif %}
+  </table>
+
+  <table role="presentation" class="stack-table" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
+    <tr>
+      {% if whatsapp_url %}
+        <td class="stack-btn" align="center" bgcolor="#15803d" style="background:#15803d;border-radius:8px;">
+          <a href="{{ whatsapp_url }}" class="btn-link" style="color:#ffffff;display:inline-block;font-size:15px;font-weight:600;line-height:48px;text-align:center;text-decoration:none;padding:0 24px;">Responder no WhatsApp</a>
+        </td>
+        <td class="stack-gap" width="12" style="width:12px;font-size:0;line-height:12px;">&nbsp;</td>
+      {% endif %}
+      <td class="stack-btn" align="center" bgcolor="{{ primary_color }}" style="background:{{ primary_color }};border-radius:8px;">
+        <a href="{{ email_url }}" class="btn-link" style="color:#ffffff;display:inline-block;font-size:15px;font-weight:600;line-height:48px;text-align:center;text-decoration:none;padding:0 24px;">Responder por e-mail</a>
+      </td>
+    </tr>
+  </table>
+
+  <p class="text-muted" style="margin:0;font-size:13px;color:#64748b;line-height:1.6;">
+    Este contato também está em <a class="text-link" href="{{ inbox_url }}" style="color:{{ primary_color }};text-decoration:underline;">Ofertas recebidas</a>, no seu painel.
+  </p>
+{% endblock %}

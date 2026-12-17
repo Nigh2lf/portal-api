@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
+from urllib.parse import quote
 
 from django.conf import settings
 from django.db.models import Q
@@ -28,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 PURPOSE_LABELS = {"SALE": "Comprar", "RENT": "Alugar", "SEASONAL": "Temporada"}
 CONTACT_PREFERENCE_LABELS = {"WHATSAPP": "WhatsApp", "PHONE": "Telefone", "EMAIL": "E-mail"}
+# Mesma cor que o site usa quando o portal não tem cor cadastrada (``portal-web``: ``mappers.ts``).
+DEFAULT_PRIMARY_COLOR = "#204860"
 AUTOMATIC_NOTE = "Este e-mail é enviado automaticamente, por favor não responda."
 
 
@@ -42,12 +45,11 @@ def portal_email_context(portal: Portal | None, **extra) -> dict:
         "brand_name": portal.name,
         "support_address": portal.email,
         "site_url": portal_site_url(portal),
+        "primary_color": portal.primary_color or DEFAULT_PRIMARY_COLOR,
     }
     logo = absolute_media_url(portal.logo)
     if logo:
         ctx["logo_url"] = logo
-    if portal.primary_color:
-        ctx["primary_color"] = portal.primary_color
     ctx.update(extra)
     return ctx
 
@@ -331,6 +333,44 @@ def _cover_url(property_obj) -> str:
     return absolute_media_url(photo.thumbnail) or absolute_media_url(photo.image) or photo.source_url
 
 
+def _national_phone(value: str) -> str:
+    """DDD + número (10 ou 11 dígitos), sem o ``55``; vazio se não for um telefone brasileiro válido."""
+    digits = re.sub(r"\D", "", value or "").lstrip("0")
+    if len(digits) in (12, 13) and digits.startswith("55"):
+        digits = digits[2:]
+    return digits if len(digits) in (10, 11) else ""
+
+
+def _format_phone(digits: str) -> str:
+    return f"({digits[:2]}) {digits[2:-4]}-{digits[-4:]}"
+
+
+def _count(value, singular: str, plural: str) -> str:
+    return f"{value} {singular if value == 1 else plural}" if value else ""
+
+
+def _property_card(prop) -> dict:
+    """Resumo do imóvel para o cartão do e-mail: foto, preços e características."""
+    prices = (
+        ("venda", prop.sale_price),
+        ("por mês", prop.rent_price),
+        ("temporada", prop.seasonal_rent_price),
+    )
+    area = prop.built_area or prop.total_area
+    specs = (
+        _count(prop.bedrooms, "quarto", "quartos"),
+        _count(prop.bathrooms, "banheiro", "banheiros"),
+        _count(prop.parking_spaces, "vaga", "vagas"),
+        f"{area:.0f} m²" if area else "",
+    )
+    return {
+        "title": prop.title,
+        "image_url": _cover_url(prop),
+        "prices": [{"label": label, "value": _money(value)} for label, value in prices if value],
+        "specs": ", ".join(s for s in specs if s),
+    }
+
+
 def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> int:
     """
     "Fale com o anunciante": e-mail ao anunciante com cópia ao portal e resposta ao visitante
@@ -349,7 +389,10 @@ def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> i
     advertiser = inquiry.advertiser
     prop = inquiry.property
     code = inquiry.property_reference_code or (prop.reference_code if prop else "")
-    link = f"{portal_site_url(portal)}/imovel/{prop.slug}" if prop else ""
+    site = portal_site_url(portal)
+    phone = _national_phone(inquiry.phone)
+    reply_subject = quote(f"Seu interesse no imóvel {code} - {portal.name}")
+    greeting = quote(f"Olá, {inquiry.name}! Recebi seu contato sobre o imóvel {code} pelo {portal.name}.")
     preferences = ", ".join(CONTACT_PREFERENCE_LABELS.get(p, p) for p in inquiry.contact_preferences or [])
     # Anunciante sem e-mail real (importado com o endereço provisório): o portal recebe e repassa.
     has_email = advertiser.email and not advertiser.email.endswith("@sem-email.local")
@@ -366,20 +409,21 @@ def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> i
         reply_to=inquiry.email,
         cc=[portal.email] if to_email != portal.email else [],
         tags=["inquiry"],
+        template="property_inquiry.html",
         context={
-            "heading": f"Houve interesse em um dos seus imóveis (código {code})",
-            "intro": prop.title if prop else "",
-            "image_url": _cover_url(prop) if prop else "",
-            "rows": _rows(
-                _row("Nome", inquiry.name),
-                _row("E-mail", inquiry.email),
-                _row("Telefone", inquiry.phone),
-                _row("Prefere contato por", preferences),
-            ),
+            "preheader": f"Imóvel {code}: {inquiry.message}"[:140],
+            "lead_name": inquiry.name,
+            "lead_email": inquiry.email,
+            "lead_phone": _format_phone(phone) if phone else inquiry.phone,
+            "phone_url": f"tel:+55{phone}" if phone else "",
+            "preferences": preferences,
             "message": inquiry.message,
-            "button_url": link,
-            "button_label": "Ver o imóvel no portal" if link else "",
-            "note": "Responda este e-mail para falar direto com o interessado. A mensagem também fica em Ofertas recebidas, no seu painel.",
+            "code": code,
+            "property": _property_card(prop) if prop else None,
+            "property_url": f"{site}/imovel/{prop.slug}" if prop else "",
+            "email_url": f"mailto:{quote(inquiry.email, safe='@')}?subject={reply_subject}",
+            "whatsapp_url": f"https://wa.me/55{phone}?text={greeting}" if phone else "",
+            "inbox_url": f"{site}/painel/ofertas",
             "footer_note": f"Você recebeu este contato por anunciar no {portal.name}.",
         },
     )

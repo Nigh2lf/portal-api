@@ -30,7 +30,8 @@ send_template_email(
 ## E-mails dos portais
 
 `core/services/portal_emails.py` tem uma função por fluxo do legado. Todas usam a
-marca do portal (nome, logo, cor e e-mail de atendimento) e o nome do portal como
+marca do portal (nome, logo, cor — `#204860`, a mesma do site, se não houver cor
+cadastrada — e e-mail de atendimento) e o nome do portal como
 remetente, com endereço no domínio principal do portal: `no-reply@<Portal.domain>`, com o
 domínio limpo (sem protocolo, `www.`, porta ou caminho). Se a Brevo recusar o remetente porque o
 domínio ainda não foi autenticado (SPF/DKIM), o e-mail é reenviado na hora com
@@ -50,6 +51,8 @@ reenvio. Os services chamam por
 | `send_import_report_email` / `send_import_batch_summary_email` | anunciante / equipe | `Relatorio-Carga-Diaria.html` |
 
 Templates: `notification.html` (genérico: linhas de dados, mensagem, botão),
+`property_inquiry.html` (interesse em imóvel: cartão do imóvel, contato e botões de
+resposta; o de WhatsApp só aparece com telefone brasileiro válido),
 `advertiser_welcome.html`, `monthly_report.html`, `import_report.html`.
 
 ## Auditoria dos envios (`Dispatch`)

@@ -161,7 +161,7 @@ def test_inquiry_emails_advertiser_with_copy_and_goes_to_vista(
     assert sent[0]["to_email"] == "imob@x.test"
     assert sent[0]["cc"] == ["contato@petropolis.test"]
     assert sent[0]["subject"].startswith("[Cód - AB12] - Lia tem interesse no imóvel")
-    assert sent[0]["context"]["button_url"] == "https://petropolis.test/imovel/casa-ab12"
+    assert sent[0]["context"]["property_url"] == "https://petropolis.test/imovel/casa-ab12"
     request = urlopen.call_args[0][0]
     assert request.full_url == f"http://imob-rest.vistahost.com.br/lead?key={'k' * 32}"
     inquiry = PropertyInquiry.objects.get()
