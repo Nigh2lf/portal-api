@@ -202,6 +202,19 @@ def _run_not_executed(batch, advertiser, status, message):
     )
 
 
+def _ensure_failed_run(batch, advertiser, message):
+    """Garante a execução FAILED de quem quebrou antes de ``import_advertiser`` criar a dele
+
+    Em geral a execução já existe: ``import_advertiser`` a cria antes de baixar o feed e a
+    fecha como FAILED no ``except``. Mas a falha pode vir antes disso — trava de outra
+    importação do mesmo anunciante, ou erro inesperado no laço do lote — e aí o anunciante
+    contava como falha sem aparecer na tela do lote nem no e-mail de resumo.
+    """
+    if batch.runs.filter(advertiser=advertiser).exists():
+        return
+    _run_not_executed(batch, advertiser, RunStatus.FAILED, message[:20000])
+
+
 def run_batch(batch_id, origin_label="manual", lock_wait=LOCK_WAIT):
     """
     Roda o lote até o fim (síncrono): chame numa thread, no cron ou no comando
@@ -294,12 +307,14 @@ def _process(batch, origin_label, results):
             except ImportFailed as exc:
                 batch.failed += 1
                 failures.append(f"{advertiser.name}: {exc}")
+                _ensure_failed_run(batch, advertiser, str(exc))
             except Exception as exc:  # noqa: BLE001 - um anunciante com problema não para o lote
                 logger.exception(
                     "xml_import: falha inesperada em %s (lote %s)", advertiser.pk, batch.pk
                 )
                 batch.failed += 1
                 failures.append(f"{advertiser.name}: erro inesperado ({exc})")
+                _ensure_failed_run(batch, advertiser, f"Erro inesperado: {exc}")
         batch.done += 1
         batch.heartbeat_at = timezone.now()
         batch.save(
