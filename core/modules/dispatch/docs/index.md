@@ -23,7 +23,7 @@ Valores:
 - `kind`: `inquiry`, `vista_lead`, `contact`, `property_request`,
   `property_request_partner`, `advertiser_lead`, `welcome`, `new_advertiser`,
   `password_changed`, `forgot_password`, `verify_email`, `monthly_report`,
-  `import_report`, `import_batch`.
+  `import_report`, `import_started`, `import_batch`.
 - `source_type` + `source_id`: registro de origem, sem FK (`property_inquiry`,
   `contact_message`, `property_request`, `advertiser_lead`, `advertiser`, `user`,
   `xml_import_run`, `xml_import_batch`); vazio/`null` em e-mails sem origem.

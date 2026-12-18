@@ -84,8 +84,13 @@ ao modelo de threads (só para depurar). O log de cada anunciante no lote traz
 
 E-mails (`xml_import/services/reports.py`):
 
-- **Resumo do lote** do cron ou do comando `--window` para `XML_IMPORT_REPORT_EMAIL`
-  (vazio = não envia): totais e a lista de anunciantes com falha.
+- **Início e fim de cada lote** (painel, cron e comando `--window`/`--all`/`--batch`) para o
+  e-mail das **Configurações gerais** do admin (`GeneralSettings.xml_import_notify_email`),
+  só com `xml_import_notify_enabled` ligado. O do início traz a fila de anunciantes; o do fim,
+  os totais e um bloco por anunciante (situação, no XML, novos, alterados, excluídos,
+  ignorados, sem foto de capa e o motivo de falha/pulo). Disparados em `batches.run_batch`;
+  erro inesperado no lote (`run_batch_safely`) ainda manda o do fim. O `--advertiser` avulso e
+  a simulação não enviam.
 - **Relatório da carga** para o anunciante com "notificar por e-mail", como o legado
   (`Relatorio-Carga-Diaria.html`): imóveis no XML, válidos, inválidos e os códigos que
   ficaram de fora com o motivo. Só em lote do cron e só com

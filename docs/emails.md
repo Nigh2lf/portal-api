@@ -48,12 +48,14 @@ reenvio. Os services chamam por
 | `send_advertiser_welcome_emails` | anunciante + aviso ao portal | `Cadastro.php` |
 | `send_password_changed_email` | anunciante | (novo) |
 | `send_monthly_report_email` | anunciante | `EstatisticaDispararRelatorio.php` |
-| `send_import_report_email` / `send_import_batch_summary_email` | anunciante / equipe | `Relatorio-Carga-Diaria.html` |
+| `send_import_report_email` | anunciante, cópia para `XML_IMPORT_REPORT_EMAIL` | `Relatorio-Carga-Diaria.html` |
+| `send_import_batch_started_email` / `send_import_batch_summary_email` | e-mail das Configurações gerais (admin) | (novo) |
 
 Templates: `notification.html` (genérico: linhas de dados, mensagem, botão),
 `property_inquiry.html` (interesse em imóvel: cartão do imóvel, contato e botões de
 resposta; o de WhatsApp só aparece com telefone brasileiro válido),
-`advertiser_welcome.html`, `monthly_report.html`, `import_report.html`.
+`advertiser_welcome.html`, `monthly_report.html`, `import_report.html`,
+`import_batch_summary.html` (fim do lote da importação, um bloco por anunciante).
 
 ## Auditoria dos envios (`Dispatch`)
 

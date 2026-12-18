@@ -10,6 +10,7 @@ from core.modules.city.view import CityViewSet
 from core.modules.contact_message.view import ContactMessageViewSet
 from core.modules.dispatch.view import DispatchViewSet
 from core.modules.feature.view import FeatureViewSet
+from core.modules.general_settings.view import GeneralSettingsViewSet
 from core.modules.integrator.view import IntegratorViewSet
 from core.modules.neighborhood.view import NeighborhoodViewSet
 from core.modules.plan.view import PlanViewSet
@@ -45,6 +46,7 @@ __all__ = [
     "ContactMessageViewSet",
     "DispatchViewSet",
     "FeatureViewSet",
+    "GeneralSettingsViewSet",
     "IntegratorViewSet",
     "NeighborhoodViewSet",
     "PlanViewSet",

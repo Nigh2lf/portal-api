@@ -1,0 +1,53 @@
+{% extends "_base.html" %}
+{% comment %}
+Resumo do lote da importação XML ao terminar, com um bloco por anunciante.
+
+Variáveis: heading, rows (lista de {label, value}), advertisers (lista de {name, status,
+status_label, total, created, changed, deleted, ignored, rejected, has_counts, note}), footer_note.
+{% endcomment %}
+
+{% block content %}
+  <h1 class="h1 text-strong" style="margin:0 0 12px;font-size:21px;line-height:1.3;color:#0f172a;font-weight:700;">{{ heading }}</h1>
+
+  {% if rows %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-collapse:collapse;">
+      {% for row in rows %}
+        <tr>
+          <td class="text-muted border-soft" valign="top" style="padding:8px 12px 8px 0;border-bottom:1px solid #f1f5f9;font-size:13px;color:#64748b;white-space:nowrap;width:1%;">{{ row.label }}</td>
+          <td class="text-body border-soft" valign="top" style="padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:14px;color:#1f2937;">{{ row.value }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+
+  {% if advertisers %}
+    <p class="text-strong" style="margin:0 0 8px;font-size:15px;font-weight:700;color:#0f172a;">Resumo por anunciante</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;border-collapse:collapse;">
+      {% for item in advertisers %}
+        <tr>
+          <td class="border-soft" valign="top" style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td class="text-strong" style="font-size:14px;font-weight:600;color:#0f172a;">{{ item.name }}</td>
+                <td align="right" style="font-size:12px;font-weight:600;white-space:nowrap;color:{% if item.status == 'SUCCESS' %}#15803d{% elif item.status == 'FAILED' %}#b91c1c{% else %}#64748b{% endif %};">{{ item.status_label }}</td>
+              </tr>
+            </table>
+            {% if item.has_counts %}
+              <p class="text-body" style="margin:4px 0 0;font-size:13px;line-height:1.6;color:#1f2937;">
+                No XML <strong>{{ item.total }}</strong> &middot;
+                Novos <strong>{{ item.created }}</strong> &middot;
+                Alterados <strong>{{ item.changed }}</strong> &middot;
+                Excluídos <strong>{{ item.deleted }}</strong> &middot;
+                Ignorados <strong>{{ item.ignored }}</strong> &middot;
+                Sem foto de capa <strong>{{ item.rejected }}</strong>
+              </p>
+            {% endif %}
+            {% if item.note %}
+              <p class="text-muted" style="margin:4px 0 0;font-size:13px;line-height:1.5;color:#64748b;">{{ item.note|linebreaksbr }}</p>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+{% endblock %}

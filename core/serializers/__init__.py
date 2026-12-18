@@ -46,6 +46,7 @@ from core.modules.feature.serializer import (
     FeatureListSerializer,
     FeatureSerializer,
 )
+from core.modules.general_settings.serializer import GeneralSettingsSerializer
 from core.modules.integrator.serializer import (
     IntegratorDetailSerializer,
     IntegratorListSerializer,
@@ -170,6 +171,7 @@ __all__ = [
     "FeatureDetailSerializer",
     "FeatureListSerializer",
     "FeatureSerializer",
+    "GeneralSettingsSerializer",
     "ForgotPasswordSerializer",
     "IntegratorDetailSerializer",
     "IntegratorListSerializer",

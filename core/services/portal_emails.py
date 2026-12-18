@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.db.models import Q
+from django.utils import timezone
 
 from core.models import Advertiser, Dispatch, Portal, PropertyPhoto
 from core.services import dispatch_log
@@ -603,12 +604,60 @@ def send_import_report_email(run, problems: list[dict], problems_more: int = 0) 
     )
 
 
-def send_import_batch_summary_email(batch, summary: dict) -> int:
-    """Resumo do lote da importação para a equipe (``XML_IMPORT_REPORT_EMAIL``); sem destinatário, não envia."""
-    to_email = getattr(settings, "XML_IMPORT_REPORT_EMAIL", "")
+def _datetime(value) -> str:
+    return timezone.localtime(value).strftime("%d/%m/%Y %H:%M") if value else ""
+
+
+def send_import_batch_started_email(batch, to_email: str, advertiser_names: list[str]) -> int:
+    """
+    Aviso de que um lote da importação XML começou
+
+    Args:
+        batch: ``XmlImportBatch`` em execução
+        to_email: destinatário (Configurações gerais)
+        advertiser_names: anunciantes na fila, na ordem de execução
+    """
     if not to_email:
         return 0
-    failures = [line for line in (batch.error_message or "").splitlines() if line.strip()]
+    portal = Portal.objects.filter(legacy_id=1).first()
+    created_by = getattr(batch.created_by, "email", "") if batch.created_by_id else ""
+    return _send(
+        portal,
+        kind=dispatch_log.KIND_IMPORT_STARTED,
+        source=batch,
+        to_email=to_email,
+        subject=f"Importação XML iniciada ({batch.total_advertisers} anunciantes)",
+        tags=["import_started"],
+        context={
+            "heading": f"Importação XML iniciada ({batch.get_origin_display().lower()})",
+            "rows": _rows(
+                _row("Origem", batch.get_origin_display()),
+                _row("Escopo", batch.get_scope_display()),
+                _row("Início", _datetime(batch.started_at)),
+                _row("Anunciantes no lote", str(batch.total_advertisers)),
+                _row("Pedido por", created_by),
+                _row("Não começa anunciante depois de", _datetime(batch.deadline_at)),
+            ),
+            "message": "\n".join(advertiser_names),
+            "message_label": "Anunciantes na fila",
+            "note": "Você recebe outro e-mail com o resumo de cada anunciante quando o lote terminar.",
+            "footer_note": AUTOMATIC_NOTE,
+        },
+    )
+
+
+def send_import_batch_summary_email(batch, summary: dict, advertisers: list[dict], to_email: str) -> int:
+    """
+    Resumo do lote da importação XML ao terminar, com uma linha por anunciante
+
+    Args:
+        batch: ``XmlImportBatch`` encerrado
+        summary: resumo de ``run_batch`` (``ja_importados_hoje``, ``para_proxima_noite``...)
+        advertisers: linhas por anunciante (``xml_import.services.reports.batch_advertiser_rows``)
+        to_email: destinatário (Configurações gerais)
+    """
+    if not to_email:
+        return 0
     portal = Portal.objects.filter(legacy_id=1).first()
     return _send(
         portal,
@@ -616,20 +665,21 @@ def send_import_batch_summary_email(batch, summary: dict) -> int:
         source=batch,
         to_email=to_email,
         subject=f"Importação XML: {batch.get_status_display()} ({batch.ok} ok, {batch.failed} com falha)",
+        template="import_batch_summary.html",
         tags=["import_batch"],
         context={
-            "heading": f"Lote de importação {batch.get_origin_display().lower()}: {batch.get_status_display()}",
+            "heading": f"Importação XML {batch.get_origin_display().lower()}: {batch.get_status_display()}",
             "rows": _rows(
-                _row("Início", batch.started_at.strftime("%d/%m/%Y %H:%M") if batch.started_at else ""),
+                _row("Início", _datetime(batch.started_at)),
+                _row("Fim", _datetime(batch.finished_at)),
                 _row("Anunciantes no lote", str(batch.total_advertisers)),
-                _row("Importados", str(summary.get("importados", batch.ok))),
+                _row("Importados", str(batch.ok)),
                 _row("Com falha", str(batch.failed)),
                 _row("Já importados hoje", str(summary.get("ja_importados_hoje", 0))),
                 _row("Para a próxima noite", str(summary.get("para_proxima_noite", 0))),
                 _row("Cancelados", str(batch.cancelled)),
             ),
-            "message": "\n".join(failures[:200]),
-            "message_label": "Falhas",
+            "advertisers": advertisers,
             "footer_note": AUTOMATIC_NOTE,
         },
     )

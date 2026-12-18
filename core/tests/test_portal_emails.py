@@ -106,14 +106,17 @@ def test_new_advertiser_notice_goes_to_signup_email(outbox, advertiser):
     assert [m.to_email for m in outbox] == ["imob@x.test", "cadastros@teresopolis.test"]
 
 
-def test_batch_summary_only_with_recipient(outbox, advertiser, settings):
+def test_batch_emails_only_with_recipient(outbox, advertiser):
     batch = XmlImportBatch.objects.create(origin=XmlImportBatch.Origin.CRON, status=XmlImportBatch.Status.SUCCESS, started_at=timezone.now())
+    rows = [{"name": "Imob & Cia", "status": "FAILED", "status_label": "Falhou", "has_counts": False, "note": "Falha no download"}]
 
-    settings.XML_IMPORT_REPORT_EMAIL = ""
-    assert portal_emails.send_import_batch_summary_email(batch, {}) == 0
-    settings.XML_IMPORT_REPORT_EMAIL = "equipe@x.test"
-    assert portal_emails.send_import_batch_summary_email(batch, {"importados": 0}) == 1
-    assert outbox[-1].to_email == "equipe@x.test"
+    assert portal_emails.send_import_batch_summary_email(batch, {}, rows, "") == 0
+    assert portal_emails.send_import_batch_started_email(batch, "", ["Imob & Cia"]) == 0
+    assert portal_emails.send_import_batch_summary_email(batch, {}, rows, "equipe@x.test") == 1
+    assert portal_emails.send_import_batch_started_email(batch, "equipe@x.test", ["Imob & Cia"]) == 1
+    assert [m.to_email for m in outbox] == ["equipe@x.test", "equipe@x.test"]
+    assert "Imob &amp; Cia" in outbox[0].html_content
+    assert "Falha no download" in outbox[0].html_content
 
 
 @pytest.mark.parametrize(

@@ -51,6 +51,7 @@ KIND_PASSWORD_CHANGED = "password_changed"  # noqa: S105 - tipo de e-mail, não 
 KIND_MONTHLY_REPORT = "monthly_report"
 KIND_IMPORT_REPORT = "import_report"
 KIND_IMPORT_BATCH = "import_batch"
+KIND_IMPORT_STARTED = "import_started"
 
 # Eventos do webhook da Brevo: o de maior peso prevalece; os finais (9) não são sobrescritos por entrega.
 DELIVERY_EVENT_RANK = {

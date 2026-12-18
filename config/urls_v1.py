@@ -24,6 +24,7 @@ from core.views import (
     ContactMessageViewSet,
     DispatchViewSet,
     FeatureViewSet,
+    GeneralSettingsViewSet,
     IntegratorViewSet,
     NeighborhoodViewSet,
     PlanViewSet,
@@ -87,6 +88,7 @@ router.register(r"dispatches", DispatchViewSet, basename="dispatch")
 router.register(r"xml-import-runs", XmlImportRunViewSet, basename="xml-import-run")
 router.register(r"scheduled-task-runs", ScheduledTaskRunViewSet, basename="scheduled-task-run")
 router.register(r"public-cache", PublicCacheViewSet, basename="public-cache")
+router.register(r"general-settings", GeneralSettingsViewSet, basename="general-settings")
 
 
 urlpatterns = [

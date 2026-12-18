@@ -13,6 +13,8 @@ from core.models import (
     Advertiser,
     AdvertiserIntegration,
     City,
+    Dispatch,
+    GeneralSettings,
     Menu,
     Permission,
     Plan,
@@ -24,6 +26,7 @@ from core.models import (
     XmlImportBatch,
     XmlImportRun,
 )
+from core.services.email.base import EmailService
 from xml_import.services import batches
 from xml_import.services.apply import Applier
 from xml_import.services.cancellation import ImportCancelled
@@ -216,6 +219,152 @@ def test_cron_skips_imported_today_and_respects_window(advertisers, mocker):
     assert batch.status == Status.SUCCESS
     assert batch.skipped == 3
     assert set(batch.runs.values_list("status", flat=True)) == {RunStatus.SKIPPED}
+
+
+# ------------------------------------------------------------------ e-mails do lote
+
+
+class _CapturingService(EmailService):
+    def __init__(self):
+        self.messages = []
+
+    def send(self, message):
+        self.messages.append(message)
+        return True
+
+
+@pytest.fixture
+def outbox(mocker):
+    service = _CapturingService()
+    mocker.patch("core.services.services_emails.get_email_service", return_value=service)
+    return service.messages
+
+
+def _notify(enabled=True, email="equipe@x.test"):
+    config = GeneralSettings.load()
+    config.xml_import_notify_enabled = enabled
+    config.xml_import_notify_email = email
+    config.save()
+
+
+def test_run_batch_sends_start_and_summary_per_advertiser(advertisers, mocker, outbox):
+    _notify()
+
+    def effect(advertiser, batch, _c):
+        if advertiser.name == "Bia":
+            raise ImportFailed("Feed sem imóveis: nada foi alterado.")
+        _run_ok(batch, advertiser)
+        return {
+            "total_feed": 7,
+            "novos": 2,
+            "alterados": 1,
+            "iguais": 4,
+            "excluidos": 3,
+            "ignorados": 0,
+            "rejeitados_sem_foto": 1,
+        }
+
+    _fake_importer(mocker, effect)
+    batch = batches.create_batch()
+
+    batches.run_batch(batch.pk, lock_wait=0)
+
+    assert [m.to_email for m in outbox] == ["equipe@x.test", "equipe@x.test"]
+    started, finished = outbox
+    assert started.subject == "Importação XML iniciada (3 anunciantes)"
+    assert all(name in started.html_content for name in ("Ana", "Bia", "Caio"))
+    assert finished.subject == "Importação XML: Concluído com falhas (2 ok, 1 com falha)"
+    html = finished.html_content
+    assert html.count("Novos <strong>2</strong>") == 2
+    assert "Excluídos <strong>3</strong>" in html
+    assert "Feed sem imóveis" in html
+    assert html.index("Ana") < html.index("Bia") < html.index("Caio")
+    kinds = set(Dispatch.objects.values_list("kind", flat=True))
+    assert kinds == {"import_started", "import_batch"}
+
+
+def test_run_batch_without_notify_settings_sends_nothing(advertisers, mocker, outbox):
+    _fake_importer(mocker, lambda advertiser, batch, _c: _run_ok(batch, advertiser))
+    _notify(enabled=False)
+    batches.run_batch(batches.create_batch().pk, lock_wait=0)
+
+    _notify(enabled=True, email="")
+    batches.run_batch(batches.create_batch().pk, lock_wait=0)
+
+    assert outbox == []
+
+
+def test_skipped_batch_sends_nothing(advertisers, outbox):
+    _notify()
+    batch = batches.cancel_batch(batches.create_batch())
+
+    assert batches.run_batch(batch.pk, lock_wait=0) == {"pulado": "Lote não está na fila."}
+    assert outbox == []
+
+
+def test_unexpected_error_still_sends_summary(advertisers, mocker, outbox):
+    _notify()
+    mocker.patch("xml_import.services.batches._process", side_effect=RuntimeError("boom"))
+    batch = batches.create_batch()
+
+    assert batches.run_batch_safely(batch.pk) == {
+        "erro": "Erro inesperado no processamento do lote."
+    }
+
+    assert [m.subject for m in outbox] == [
+        "Importação XML iniciada (3 anunciantes)",
+        "Importação XML: Falhou (0 ok, 0 com falha)",
+    ]
+    assert outbox[1].html_content.count("Não executada") == 3
+
+
+# ------------------------------------------------------------------ configurações gerais
+
+
+@pytest.fixture
+def settings_api(admin_user):
+    """Cliente admin com READ e UPDATE em ``general_settings``."""
+    menu = Menu.objects.create(name="Configurações gerais", view="general_settings")
+    profile = Profile.objects.create(name="Config")
+    for kind in ("READ", "UPDATE"):
+        perm = Permission.objects.create(menu=menu, name=f"general_settings {kind}", type=kind)
+        ProfilePermission.objects.create(profile=profile, permission=perm)
+    UserProfile.objects.create(user=admin_user, profile=profile)
+    client = APIClient()
+    client.force_authenticate(admin_user)
+    return client
+
+
+def test_general_settings_api(settings_api):
+    url = "/api/v1/general-settings/"
+    data = settings_api.get(url).json()["data"]
+    assert (data["xml_import_notify_enabled"], data["xml_import_notify_email"]) == (False, "")
+
+    r = settings_api.patch(f"{url}update/", {"xml_import_notify_enabled": True}, format="json")
+    assert r.status_code == 400
+    assert "xml_import_notify_email" in r.json()["error"]
+
+    r = settings_api.patch(
+        f"{url}update/",
+        {
+            "xml_import_notify_enabled": True,
+            "xml_import_notify_email": " Rodrigo@TrustInfo.com.br ",
+        },
+        format="json",
+    )
+    assert r.status_code == 200
+    assert GeneralSettings.objects.count() == 1
+    config = GeneralSettings.load()
+    assert (config.xml_import_notify_enabled, config.xml_import_notify_email) == (
+        True,
+        "rodrigo@trustinfo.com.br",
+    )
+
+
+def test_general_settings_requires_permission(db, user):
+    client = APIClient()
+    client.force_authenticate(user)
+    assert client.get("/api/v1/general-settings/").status_code == 403
 
 
 # ------------------------------------------------------------------ cancelamento

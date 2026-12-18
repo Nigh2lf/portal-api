@@ -39,6 +39,7 @@ from xml_import.services.execution import (
 )
 from xml_import.services.lock import lock
 from xml_import.services.memory import describe as describe_memory
+from xml_import.services.reports import send_batch_started, send_batch_summary
 
 logger = logging.getLogger(__name__)
 
@@ -227,10 +228,25 @@ def run_batch(batch_id, origin_label="manual", lock_wait=LOCK_WAIT):
         if not started:  # cancelado enquanto esperava a trava
             return {"pulado": "Lote cancelado antes de começar."}
         batch.refresh_from_db()
-        return _process(batch, origin_label)
+        send_batch_started(batch)
+        results = {}
+        summary = _process(batch, origin_label, results)
+        send_batch_summary(batch, summary, results)
+        return summary
 
 
-def _process(batch, origin_label):
+def _process(batch, origin_label, results):
+    """
+    Importa os anunciantes da fila do lote, um por vez, e fecha o lote
+
+    Args:
+        batch: lote ``RUNNING``
+        origin_label: rótulo para o histórico de cache
+        results: recebe o retorno de ``import_advertiser`` por UUID (texto) do anunciante
+
+    Returns:
+        resumo do lote (ver ``run_batch``)
+    """
     cancel_check = _cancel_check(batch.pk)
     by_id = {str(a.pk): a for a in advertisers_with_xml().filter(pk__in=batch.advertiser_ids)}
     today = timezone.now().astimezone(TIMEZONE).date()
@@ -266,7 +282,7 @@ def _process(batch, origin_label):
             batch.current_advertiser = advertiser
             batch.save(update_fields=["current_advertiser", "updated_at"])
             try:
-                import_advertiser(
+                results[advertiser_id] = import_advertiser(
                     advertiser, origin_label=origin_label, batch=batch, cancel_check=cancel_check
                 )
                 batch.ok += 1
@@ -380,6 +396,7 @@ def run_batch_safely(batch_id, origin_label="manual"):
         ).first()
         if batch:
             _finish(batch, Status.FAILED, message, RunStatus.SKIPPED)
+            send_batch_summary(batch, {})
         return {"erro": message}
 
 

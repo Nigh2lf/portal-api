@@ -92,6 +92,7 @@ __all__ = [
     "XmlFetchLog",
     "RejectedProperty",
     "ScheduledTaskRun",
+    "GeneralSettings",
     "IntegrationLog",
     "Dispatch",
     "Tip",
@@ -1485,6 +1486,31 @@ class ScheduledTaskRun(LegacyIdMixin, AbstractModel):
 
     def __str__(self):
         return f"{self.name} {self.status}"
+
+
+class GeneralSettings(AbstractModel):
+    """Configurações gerais do sistema, editadas no admin. Linha única: leia com ``load()``."""
+
+    xml_import_notify_enabled = models.BooleanField(
+        default=False, verbose_name="Enviar e-mails de início e fim da importação XML"
+    )
+    xml_import_notify_email = models.EmailField(
+        blank=True, default="", verbose_name="E-mail dos avisos da importação XML"
+    )
+
+    class Meta(AbstractModel.Meta):
+        app_label = "core"
+        verbose_name = "configurações gerais"
+        verbose_name_plural = "configurações gerais"
+
+    def __str__(self):
+        return "Configurações gerais"
+
+    @classmethod
+    def load(cls) -> GeneralSettings:
+        """Devolve a linha única das configurações, criando-a com os padrões se ainda não existir."""
+        obj = cls.objects.order_by("created_at").first()
+        return obj if obj is not None else cls.objects.create()
 
 
 class IntegrationLog(LegacyIdMixin, AbstractModel):

@@ -14,7 +14,18 @@ de qual versão deste boilerplate vocês saíram.
 
 ## [Unreleased]
 
+### Adicionado
+- **Configurações gerais** (`GeneralSettings`, linha única) com tela no admin
+  (`/api/v1/general-settings/`, `view_name` `general_settings`). Primeiro uso: liga/desliga e
+  e-mail de destino dos avisos da importação XML.
+- Importação XML: e-mail quando um lote **começa** (fila de anunciantes) e quando **termina**
+  (totais + resumo de cada anunciante: novos, alterados, excluídos, ignorados, sem foto de capa,
+  motivo da falha). Vale para o painel, o cron e o comando; vai para o e-mail das Configurações
+  gerais. Requer migration nova do `core` e `seedpermissions`.
+
 ### Alterado
+- O resumo do lote da importação deixou de ir para `XML_IMPORT_REPORT_EMAIL` (que segue só
+  como cópia do relatório ao anunciante) e de sair só no cron/`--window`.
 - Visualização de imóvel não reconta o mesmo IP: no detalhe (`PropertyView`), o mesmo IP só
   conta uma vez por imóvel a cada 30 min, então apertar F5 não enche mais o contador. A trava
   fica no cache (`cache.add`, atômico), em `public/modules/property/service/view_service.py`;

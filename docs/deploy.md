@@ -172,7 +172,8 @@ SITE_PROXY_SECRET=<valor aleatório longo>
 # Segredo do reCAPTCHA v3. Preencha só quando o site estiver nos domínios cadastrados
 # na chave do Google, senão todo envio de formulário é recusado.
 RECAPTCHA_SECRET_KEY=
-# Cópia dos relatórios da importação e resumo de cada lote para a equipe
+# Cópia dos relatórios da importação enviados aos anunciantes
+# (início e fim de cada lote: admin → Configurações gerais)
 XML_IMPORT_REPORT_EMAIL=
 # Relatório da carga XML aos anunciantes: ligar na virada (o legado ainda envia)
 XML_IMPORT_ADVERTISER_REPORTS=false
