@@ -39,10 +39,10 @@ Query params: `search` (`name`, `slug`, `email`, `document`, `contact_name`),
 `updated_at`.
 
 `integration`: `id`, `integrator` (UUID ou `null`), `integrator_name`,
-`xml_url`, `xml_default_url`, `save_all_images`, `skip_thumbnails`,
-`is_active`, `last_imported_at`, `has_api_token` (bool),
-`has_vista_credentials` (bool). Segredos (`api_token`, `vista_*`) nunca são
-devolvidos.
+`xml_url`, `save_all_images`, `skip_thumbnails`, `is_active`,
+`last_imported_at`, `has_vista_credentials` (bool: `vista_api_url` e
+`vista_customer_key` preenchidos, o que o envio de lead ao CRM exige).
+Segredos (`vista_*`) nunca são devolvidos.
 
 ## POST /api/v1/advertisers/
 
@@ -57,8 +57,7 @@ Opcionais: `user` (UUID de `User`, único por anunciante), `slug` (gerado de
 `photo_limit`, `featured_limit`, `super_featured_limit`, `cities` (lista de
 UUID de `City`), `integration` (objeto).
 
-`integration` aceita: `integrator` (UUID), `xml_url`, `xml_default_url`,
-`api_token`, `vista_portal_key`, `vista_customer_code`, `vista_customer_key`,
+`integration` aceita: `integrator` (UUID), `xml_url`, `vista_customer_key`,
 `vista_api_url`, `save_all_images`, `skip_thumbnails`, `is_active`.
 
 Objetos aninhados exigem body `application/json`; `logo` exige multipart

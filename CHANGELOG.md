@@ -109,6 +109,15 @@ de qual versão deste boilerplate vocês saíram.
   uma vez só; os demais esperam e reaproveitam.
 
 ### Removido
+- Campos de integração do anunciante que nenhum código lia, fora do serializer, do painel e do
+  `import_legacy`: `xml_default_url` (apontava para os conversores PHP do legado,
+  `xml/Padroes/*.php`, substituídos pelos leitores de `xml_import/formats/readers.py`),
+  `api_token` (`TokenGaia`, sem uso nem no legado) e `vista_portal_key`/`vista_customer_code`
+  (só alimentavam o `RetornoVista`, relatório de status ao Vista que não foi portado). Os campos
+  saíram de `AdvertiserIntegration`: **requer migration nova do `core`** (os valores de 74 linhas
+  estão em `backups/advertiserintegration-campos-removidos-*.csv`). `has_api_token` saiu da resposta e
+  `has_vista_credentials` passou a olhar `vista_api_url` + `vista_customer_key`, que é o par que
+  `services_vista` exige para mandar o lead.
 - Agendador interno (APScheduler): pacote `core/cron/`, `RUN_CRON`,
   `LOG_REQUESTS_PURGE_SCHEDULE`, `MODEL_AUDIT_PURGE_SCHEDULE`, `docs/cron.md` e a dependência
   `APScheduler`. A importação noturna (`import_xml --window --origin cron`) e a limpeza de logs

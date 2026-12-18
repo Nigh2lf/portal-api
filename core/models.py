@@ -725,15 +725,12 @@ class AdvertiserCity(AbstractModel):
 
 
 class AdvertiserIntegration(AbstractModel):
-    """Legado: colunas de integração espalhadas em ``cliente`` (URL_XML, TokenGaia, Vista_*)."""
+    """Legado: colunas de integração espalhadas em ``cliente`` (URL_XML, Vista_ChaveCliente,
+    Vista_LinkAPI, SalvarTodasImagens, NaoSalvarMiniaturas)."""
 
     advertiser = models.OneToOneField(Advertiser, on_delete=models.CASCADE, related_name="integration")
     integrator = models.ForeignKey(Integrator, on_delete=models.SET_NULL, null=True, blank=True, related_name="advertisers")
     xml_url = models.URLField(max_length=300, blank=True, default="")
-    xml_default_url = models.URLField(max_length=300, blank=True, default="")
-    api_token = models.CharField(max_length=100, blank=True, default="")
-    vista_portal_key = models.CharField(max_length=100, blank=True, default="")
-    vista_customer_code = models.CharField(max_length=100, blank=True, default="")
     vista_customer_key = models.CharField(max_length=50, blank=True, default="")
     vista_api_url = models.URLField(max_length=200, blank=True, default="")
     save_all_images = models.BooleanField(default=False)

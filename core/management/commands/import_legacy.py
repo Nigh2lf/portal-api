@@ -661,10 +661,6 @@ class Command(BaseCommand):
             integration, _ = AdvertiserIntegration.objects.get_or_create(advertiser=advertiser)
             integration.integrator = Integrator.objects.filter(legacy_id=r["Id_Integrador"]).first()
             integration.xml_url = r["URL_XML"] or ""
-            integration.xml_default_url = r["URL_XML_Padrao"] or ""
-            integration.api_token = r["TokenGaia"] or ""
-            integration.vista_portal_key = r["Vista_ChavePortal"] or ""
-            integration.vista_customer_code = r["Vista_CodigoCliente"] or ""
             integration.vista_customer_key = r["Vista_ChaveCliente"] or ""
             integration.vista_api_url = r["Vista_LinkAPI"] or ""
             integration.save_all_images = to_bool(r["SalvarTodasImagens"])

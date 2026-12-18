@@ -40,7 +40,7 @@ BlockedSender, State, ScheduledTaskRun
 | `Produto` | `Plan` | `Preco` int vira `monthly_price` decimal (nulo = sob consulta). Flags viram booleanos. |
 | `Integrador` | `Integrator` | |
 | `cliente` | `Advertiser` | `TipoCliente` 1/2/3 vira `type` OWNER/BROKER/AGENCY. `Portal` (flag) vira `is_published`. `TermoDeUso` vira `accepted_terms_at`. `Senha` md5 vira `legacy_password_md5` (temporário); login real em `core.User`. `Imobiliaria_Petropolis/Teresopolis` descartados (não usados no PHP). `NoImoveis/NoFotos/Destaques` viram overrides nulos por padrão. |
-| `cliente` (URL_XML, TokenGaia, Vista_*, SalvarTodasImagens, NaoSalvarMiniaturas, ArquivoLocal) | `AdvertiserIntegration` | Separado por ser 1:1 e opcional. |
+| `cliente` (URL_XML, Vista_ChaveCliente, Vista_LinkAPI, SalvarTodasImagens, NaoSalvarMiniaturas, ArquivoLocal) | `AdvertiserIntegration` | Separado por ser 1:1 e opcional. `URL_XML_Padrao`, `TokenGaia`, `Vista_ChavePortal` e `Vista_CodigoCliente` não vieram: ver o Removido do CHANGELOG. |
 | `clientecidadeportal` | `AdvertiserCity` | |
 | `imoveltipo` | `PropertyType` | `Regras` vira `import_aliases`; ganha `is_residential`. |
 | `imovelinfra`, `imovelinfracondominio` | `Feature` | Uma tabela com `scope`. No imóvel vira M2M em vez de string `a;b;c`. |

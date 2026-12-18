@@ -46,10 +46,6 @@ class AdvertiserIntegrationSerializer(serializers.ModelSerializer):
         fields = (
             "integrator",
             "xml_url",
-            "xml_default_url",
-            "api_token",
-            "vista_portal_key",
-            "vista_customer_code",
             "vista_customer_key",
             "vista_api_url",
             "save_all_images",
@@ -59,9 +55,6 @@ class AdvertiserIntegrationSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("last_imported_at",)
         extra_kwargs = {
-            "api_token": {"write_only": True},
-            "vista_portal_key": {"write_only": True},
-            "vista_customer_code": {"write_only": True},
             "vista_customer_key": {"write_only": True},
             "vista_api_url": {"write_only": True},
         }
@@ -71,7 +64,6 @@ class AdvertiserIntegrationDetailSerializer(serializers.ModelSerializer):
     integrator_name = serializers.CharField(
         source="integrator.name", read_only=True, allow_null=True
     )
-    has_api_token = serializers.SerializerMethodField()
     has_vista_credentials = serializers.SerializerMethodField()
 
     class Meta:
@@ -81,20 +73,16 @@ class AdvertiserIntegrationDetailSerializer(serializers.ModelSerializer):
             "integrator",
             "integrator_name",
             "xml_url",
-            "xml_default_url",
             "save_all_images",
             "skip_thumbnails",
             "is_active",
             "last_imported_at",
-            "has_api_token",
             "has_vista_credentials",
         )
 
-    def get_has_api_token(self, obj):
-        return bool(obj.api_token)
-
     def get_has_vista_credentials(self, obj):
-        return bool(obj.vista_customer_code and obj.vista_customer_key)
+        """Os dois campos que ``services_vista.vista_integration`` exige para mandar o lead."""
+        return bool(obj.vista_api_url and obj.vista_customer_key)
 
 
 class AdvertiserSerializer(serializers.ModelSerializer):
