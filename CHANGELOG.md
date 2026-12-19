@@ -15,6 +15,13 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Adicionado
+- **Catálogo de características curado (D19).** `Feature.import_aliases` (nomes do feed aceitos,
+  editáveis no admin), `Property.extra_features` / `extra_condominium_features` (nomes do feed sem
+  par no catálogo, mostrados só naquele anúncio) e `RejectedFeature` (resumo desses nomes, com a
+  contagem de imóveis). Endpoints `/api/v1/rejected-features/` (lista), `.../{id}/link/` (aceita o
+  nome como sinônimo de uma característica e troca o texto pelo vínculo nos imóveis) e
+  `.../refresh/`; mesma permissão `feature`. Comando `prune_import_features` (`--dry-run`) remove
+  do catálogo o que a importação criou. **Requer migration nova do `core`.**
 - **Configurações gerais** (`GeneralSettings`, linha única) com tela no admin
   (`/api/v1/general-settings/`, `view_name` `general_settings`). Primeiro uso: liga/desliga e
   e-mail de destino dos avisos da importação XML.
@@ -24,6 +31,9 @@ de qual versão deste boilerplate vocês saíram.
   gerais. Requer migration nova do `core` e `seedpermissions`.
 
 ### Alterado
+- Importação XML e `import_legacy` **não criam mais característica**: o nome do feed casa com o
+  catálogo (nome ou sinônimo, mesmo escopo, só ativas) ou vira texto no imóvel. A API pública
+  continua devolvendo `features` / `condominium_features`, agora catálogo + texto.
 - O resumo do lote da importação deixou de ir para `XML_IMPORT_REPORT_EMAIL` (que segue só
   como cópia do relatório ao anunciante) e de sair só no cron/`--window`.
 - Visualização de imóvel não reconta o mesmo IP: no detalhe (`PropertyView`), o mesmo IP só

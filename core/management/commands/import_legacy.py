@@ -816,13 +816,25 @@ class Command(BaseCommand):
                 r = origin[prop.pk]
                 names = [(Feature.Scope.PROPERTY, n) for n in split_list(r["InfraEstruturaImovel"])]
                 names += [(Feature.Scope.CONDOMINIUM, n) for n in split_list(r["InfraEstruturaCondominio"])]
+                # O texto livre do legado não entra no catálogo (D19): o que não casa com uma
+                # característica cadastrada fica como texto no próprio imóvel.
                 seen = set()
+                extras = {Feature.Scope.PROPERTY: [], Feature.Scope.CONDOMINIUM: []}
                 for scope, name in names:
-                    f = self.feature_by_name(scope, name)
-                    if f and f.pk not in seen:
+                    f = self.feature_by_name(scope, name, create=False)
+                    if f is None:
+                        text = name.strip()[:100]
+                        if text and text not in extras[scope]:
+                            extras[scope].append(text)
+                    elif f.pk not in seen:
                         seen.add(f.pk)
                         links.append(through(property_id=prop.pk, feature_id=f.pk))
+                prop.extra_features = extras[Feature.Scope.PROPERTY]
+                prop.extra_condominium_features = extras[Feature.Scope.CONDOMINIUM]
             through.objects.bulk_create(links, batch_size=1000, ignore_conflicts=True)
+            Property.objects.bulk_update(
+                all_items, ["extra_features", "extra_condominium_features"], batch_size=300
+            )
 
             PropertyFee.objects.filter(property_id__in=pks).delete()
             fees = [fee for prop in all_items for fee in self.build_fees(prop, origin[prop.pk]["Taxa"])]

@@ -26,9 +26,8 @@ from django.utils.text import slugify
 
 from core.models import Feature, Property, PropertyFee, PropertyPhoto, RejectedProperty
 from core.modules.property.service.property_service import PropertyService
-from core.services.slug import unique_slug
-from xml_import.formats.base import normalize_name
 from xml_import.services.cancellation import check_cancelled
+from xml_import.services.features import FeatureCatalog
 from xml_import.services.photos import PHOTO_REJECTION_PREFIX
 from xml_import.services.resolver import Resolver
 
@@ -52,6 +51,8 @@ FIELDS = (
     "sale_price",
     "rent_price",
     "seasonal_rent_price",
+    "extra_features",
+    "extra_condominium_features",
     "title",
     "deleted_at",
 )
@@ -96,27 +97,6 @@ def _dec(value):
     return Decimal(value) if value not in (None, "") else None
 
 
-class FeatureCatalog:
-    """Características por nome (criadas na hora quando o feed traz uma nova)."""
-
-    def __init__(self):
-        self.cache = {}
-        for f in Feature.objects.order_by("created_at"):
-            self.cache.setdefault((f.scope, normalize_name(f.name)), f)
-
-    def get(self, scope, name):
-        # Sem acento e sem maiúsculas: "Quadra de tênis" do feed casa com "Quadra de tenis" do catálogo.
-        key = (scope, normalize_name(name))
-        if key not in self.cache:
-            self.cache[key] = Feature.objects.create(
-                scope=scope,
-                name=name.strip()[:100],
-                slug=unique_slug(Feature, name, max_length=100, scope={"scope": scope}),
-                sort_order=99,
-            )
-        return self.cache[key]
-
-
 class Applier:
     def __init__(self, advertiser):
         self.advertiser = advertiser
@@ -151,16 +131,17 @@ class Applier:
         return out
 
     def _features(self, item):
-        ids = []
-        for scope, names in (
-            (Feature.Scope.PROPERTY, item["infra_imovel"]),
-            (Feature.Scope.CONDOMINIUM, item["infra_condominio"]),
-        ):
-            for name in names:
-                f = self.features.get(scope, name)
-                if f.pk not in ids:
-                    ids.append(f.pk)
-        return ids
+        """
+        Características do feed separadas entre catálogo e texto livre
+
+        Returns:
+            (ids das ``Feature``, nomes sem par do imóvel, nomes sem par do condomínio)
+        """
+        ids, extras = self.features.split(Feature.Scope.PROPERTY, item["infra_imovel"])
+        condo_ids, condo_extras = self.features.split(
+            Feature.Scope.CONDOMINIUM, item["infra_condominio"]
+        )
+        return ids + [i for i in condo_ids if i not in ids], extras, condo_extras
 
     @staticmethod
     def _fees(item):
@@ -288,12 +269,17 @@ class Applier:
             values = self._values(
                 item, property_type, city, neighborhood, self._ad_type(item["destaque"], counters)
             )
+            # O que o catálogo não reconhece fica como texto no imóvel (comparado e gravado
+            # junto com os outros campos de ``FIELDS``).
+            feature_ids, values["extra_features"], values["extra_condominium_features"] = (
+                self._features(item)
+            )
             plans.append(
                 (
                     existing.get(key),
                     values,
                     self._photos(item),
-                    self._features(item),
+                    feature_ids,
                     self._fees(item),
                 )
             )

@@ -180,7 +180,11 @@ class PublicPropertyCardSerializer(serializers.ModelSerializer):
         return cover_photo_url(obj, self.context.get("request"))
 
     def get_features(self, obj):
-        return [f.name for f in obj.features.all()]
+        return [
+            *(f.name for f in obj.features.all()),
+            *(obj.extra_features or []),
+            *(obj.extra_condominium_features or []),
+        ]
 
     def get_description_excerpt(self, obj):
         text = re.sub(r"<[^>]+>", " ", obj.description or "")

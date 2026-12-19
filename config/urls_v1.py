@@ -39,6 +39,7 @@ from core.views import (
     PropertyViewStatsViewSet,
     PublicAssetViewSet,
     PublicCacheViewSet,
+    RejectedFeatureViewSet,
     RejectedPropertyViewSet,
     RejectedSubmissionViewSet,
     ScheduledTaskRunViewSet,
@@ -74,6 +75,7 @@ router.register(r"ads", AdViewSet, basename="ad")
 router.register(r"tips", TipViewSet, basename="tip")
 router.register(r"blog-posts", BlogPostViewSet, basename="blog-post")
 router.register(r"blocked-senders", BlockedSenderViewSet, basename="blocked-sender")
+router.register(r"rejected-features", RejectedFeatureViewSet, basename="rejected-feature")
 router.register(r"rejected-properties", RejectedPropertyViewSet, basename="rejected-property")
 
 # Leads e históricos (somente leitura/exclusão)

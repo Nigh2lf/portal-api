@@ -115,6 +115,8 @@ class AdvertiserPropertyDetailSerializer(serializers.ModelSerializer):
             "features",
             "feature_names",
             "condominium_feature_names",
+            "extra_features",
+            "extra_condominium_features",
             "fees",
             "sale_price",
             "rent_price",

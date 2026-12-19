@@ -20,8 +20,12 @@ Toda resposta usa o envelope `{success, status, message, data, error}`.
 Query params: `search` (`name`, `slug`), `scope`, `is_active`, `ordering`
 (`scope`, `sort_order`, `name`, `created_at`), `page`, `page_size`.
 
-`data.results[]`: `id`, `scope`, `name`, `slug`, `is_active`, `sort_order`,
-`created_at`.
+`data.results[]`: `id`, `scope`, `name`, `slug`, `import_aliases`, `is_active`,
+`sort_order`, `created_at`.
+
+`import_aliases`: nomes do feed XML aceitos como esta característica (D19). A
+comparação ignora acento e maiúsculas. Nome ou sinônimo que já pertence a outra
+característica do mesmo escopo devolve `400`.
 
 ## GET /api/v1/features/{id}/
 
@@ -30,7 +34,8 @@ Query params: `search` (`name`, `slug`), `scope`, `is_active`, `ordering`
 ## POST /api/v1/features/
 
 Body: `scope` (obrigatório), `name` (obrigatório), `slug` (opcional — gerado
-de `name`; único dentro do `scope`), `is_active` (`true`), `sort_order` (0).
+de `name`; único dentro do `scope`), `import_aliases` (lista, opcional),
+`is_active` (`true`), `sort_order` (0).
 
 `data`: `id`, `scope`, `name`, `slug`, `is_active`, `sort_order`,
 `created_at`, `updated_at`.

@@ -37,6 +37,7 @@ from xml_import.services.execution import (
     advertisers_with_xml,
     import_advertiser,
 )
+from xml_import.services.features import sync_rejected_features_safely
 from xml_import.services.lock import lock
 from xml_import.services.memory import describe as describe_memory
 from xml_import.services.reports import send_batch_started, send_batch_summary
@@ -353,6 +354,8 @@ def _process(batch, origin_label, results):
     else:
         status = Status.SUCCESS
     _finish(batch, status, "\n".join(failures))
+    if batch.ok:
+        sync_rejected_features_safely()
     return {
         "importados": batch.ok,
         "falhas": batch.failed,

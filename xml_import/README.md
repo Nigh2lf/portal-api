@@ -41,6 +41,13 @@ A estrutura do arquivo prevalece sobre o integrador cadastrado (exceto PI × Val
 Gaia, que têm a mesma estrutura). Tabelas de tipo e de características portadas do
 legado; bugs documentados corrigidos (item/foto único, "Sale/Rent", flags repetidas).
 
+**Características (D19).** A importação não cria `Feature`. Cada nome de `infra_imovel` /
+`infra_condominio` é comparado com o catálogo ativo do mesmo escopo, pelo nome e pelos
+`import_aliases` (sem acento e sem maiúsculas; `services/features.py`). O que casa vira vínculo;
+o resto fica como texto no imóvel (`extra_features` / `extra_condominium_features`, até 60 nomes
+por escopo) e aparece na aba Rejeitadas do admin (`RejectedFeature`), recalculada no fim do lote
+ou da importação avulsa.
+
 As chaves do JSON normalizado (`codigo`, `preco_venda`, `fotos`...) e da simulação
 (`novos`, `alterados`, `codigos_alterados`...) são contrato de dados lido pelo painel e
 ficam em português; identificadores de código são em inglês.

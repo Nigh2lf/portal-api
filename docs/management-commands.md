@@ -140,8 +140,8 @@ O que faz para o anunciante:
   `AdvertiserIntegration` (URL do XML, integrador).
 - Cria o `User` de login com o e-mail do cliente, `role=USER`, senha informada em
   `--password` ou gerada (impressa no fim; gravada no padrão MD5-upper do front).
-- Importa os imóveis com título e slug gerados, características (criando as que
-  não existem no catálogo), taxas (IPTU anual, demais mensais) e fotos baixadas
+- Importa os imóveis com título e slug gerados, características (as do catálogo viram
+  vínculo; nome sem par fica como texto no imóvel, D19), taxas (IPTU anual, demais mensais) e fotos baixadas
   das URLs do legado, com miniatura 480x320 e capa marcada.
 - Preserva `updated_at` com a data de atualização do legado.
 - No fim limpa o cache público inteiro e avisa o site; o resultado sai no resumo (`cache:`).
@@ -209,3 +209,20 @@ python manage.py send_monthly_reports --month 2026-11
 python manage.py send_monthly_reports --advertiser 5 --advertiser 12 --force
 python manage.py send_monthly_reports --limit 250 --offset 0
 ```
+
+## prune_import_features
+
+Devolve o catálogo de características ao que foi cadastrado de propósito (D19). Remove as
+`Feature` sem `legacy_id` e sem `created_by`, isto é, as que a importação criava para cada nome
+desconhecido do feed. Nos imóveis, o vínculo com uma removida vira texto livre
+(`extra_features` / `extra_condominium_features`), ou vínculo com a característica mantida que
+responde pelo mesmo nome (nome ou sinônimo). No fim refaz a lista de rejeitadas e limpa o
+cache público.
+
+```bash
+python manage.py prune_import_features --dry-run   # só os totais
+python manage.py prune_import_features              # grava; salva features-removidas-<data>.csv
+python manage.py prune_import_features --backup /caminho/removidas.csv
+```
+
+Pode rodar de novo sem efeito: depois da primeira vez não sobra o que remover.

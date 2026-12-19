@@ -90,6 +90,7 @@ __all__ = [
     "XmlImportRun",
     "XmlImportError",
     "XmlFetchLog",
+    "RejectedFeature",
     "RejectedProperty",
     "ScheduledTaskRun",
     "GeneralSettings",
@@ -779,6 +780,7 @@ class Feature(LegacyIdMixin, AbstractModel):
     scope = models.CharField(max_length=12, choices=Scope.choices)
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=100)
+    import_aliases = models.JSONField(default=list, blank=True, help_text="Nomes do feed XML aceitos como esta característica.")
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
 
@@ -835,6 +837,10 @@ class Property(LegacyIdMixin, SoftDeleteMixin, AbstractModel):
     seasonal_rent_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     features = models.ManyToManyField(Feature, blank=True, related_name="properties")
+    # Nomes vindos do feed XML sem par no catálogo (``Feature``): aparecem só na página deste
+    # imóvel e alimentam a lista de rejeitadas (``RejectedFeature``). A importação reescreve.
+    extra_features = models.JSONField(default=list, blank=True)
+    extra_condominium_features = models.JSONField(default=list, blank=True)
 
     photos_checksum = models.CharField(max_length=32, blank=True, default="", editable=False)
     imported_at = models.DateTimeField(null=True, blank=True, help_text="Última atualização vinda do XML.")
@@ -1445,6 +1451,29 @@ class XmlFetchLog(LegacyIdMixin, AbstractModel):
 
     def __str__(self):
         return f"{self.advertiser_id} {self.source}"
+
+
+class RejectedFeature(AbstractModel):
+    """Nome de característica que os feeds XML mandam e o catálogo não reconhece.
+
+    É um resumo recalculado a partir de ``Property.extra_features`` e
+    ``Property.extra_condominium_features`` (``xml_import/services/features.py``). No admin,
+    vincular uma rejeitada a uma ``Feature`` grava o nome em ``Feature.import_aliases``.
+    """
+
+    scope = models.CharField(max_length=12, choices=Feature.Scope.choices)
+    name = models.CharField(max_length=100)
+    key = models.CharField(max_length=100, help_text="Nome normalizado (sem acento, minúsculas).")
+    properties_count = models.PositiveIntegerField(default=0)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(AbstractModel.Meta):
+        app_label = "core"
+        ordering = ("-properties_count", "name")
+        unique_together = ("scope", "key")
+
+    def __str__(self):
+        return f"{self.get_scope_display()}: {self.name}"
 
 
 class RejectedProperty(AbstractModel):

@@ -23,6 +23,7 @@ from xml_import.services import files
 from xml_import.services.apply import Applier
 from xml_import.services.cancellation import ImportCancelled, check_cancelled
 from xml_import.services.download import ImportFailed, download_and_normalize
+from xml_import.services.features import sync_rejected_features_safely
 from xml_import.services.lock import lock
 from xml_import.services.photos import process_cover_photos
 from xml_import.services.reports import maybe_send_advertiser_report
@@ -162,6 +163,9 @@ def import_advertiser(
         advertiser.integration.last_imported_at = run.finished_at
         advertiser.integration.save(update_fields=["last_imported_at", "updated_at"])
         maybe_send_advertiser_report(run, batch)
+        if batch is None:
+            # Importação avulsa: a lista de rejeitadas do admin é refeita já. No lote, uma vez só no fim.
+            sync_rejected_features_safely()
 
         return {
             **result.summary(),

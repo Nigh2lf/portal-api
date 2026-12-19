@@ -128,11 +128,16 @@ class PublicPropertyDetailSerializer(serializers.ModelSerializer):
     def get_neighborhood_name(self, obj):
         return obj.neighborhood.name if obj.neighborhood else (obj.neighborhood_name or None)
 
+    # Catálogo primeiro, depois o texto livre do feed XML (nomes sem par no catálogo, D19).
     def get_features(self, obj):
-        return [f.name for f in obj.features.all() if f.scope == "PROPERTY"]
+        return [f.name for f in obj.features.all() if f.scope == "PROPERTY"] + list(
+            obj.extra_features or []
+        )
 
     def get_condominium_features(self, obj):
-        return [f.name for f in obj.features.all() if f.scope == "CONDOMINIUM"]
+        return [f.name for f in obj.features.all() if f.scope == "CONDOMINIUM"] + list(
+            obj.extra_condominium_features or []
+        )
 
 
 class PublicSearchResultSerializer(serializers.Serializer):

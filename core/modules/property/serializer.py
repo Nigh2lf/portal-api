@@ -187,6 +187,8 @@ class PropertyDetailSerializer(serializers.ModelSerializer):
             "state_code",
             "neighborhood_name",
             "features",
+            "extra_features",
+            "extra_condominium_features",
             "photos",
             "fees",
             "cover_photo_url",

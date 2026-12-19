@@ -24,6 +24,7 @@ from core.modules.property_request.view import PropertyRequestViewSet
 from core.modules.property_type.view import PropertyTypeViewSet
 from core.modules.property_view_stats.view import PropertyViewStatsViewSet
 from core.modules.public_cache.view import PublicCacheViewSet
+from core.modules.rejected_feature.view import RejectedFeatureViewSet
 from core.modules.rejected_property.view import RejectedPropertyViewSet
 from core.modules.rejected_submission.view import RejectedSubmissionViewSet
 from core.modules.scheduled_task_run.view import ScheduledTaskRunViewSet
@@ -60,6 +61,7 @@ __all__ = [
     "PropertyViewSet",
     "PropertyViewStatsViewSet",
     "PublicAssetViewSet",
+    "RejectedFeatureViewSet",
     "RejectedPropertyViewSet",
     "RejectedSubmissionViewSet",
     "PublicCacheViewSet",

@@ -43,7 +43,7 @@ BlockedSender, State, ScheduledTaskRun
 | `cliente` (URL_XML, Vista_ChaveCliente, Vista_LinkAPI, SalvarTodasImagens, NaoSalvarMiniaturas, ArquivoLocal) | `AdvertiserIntegration` | Separado por ser 1:1 e opcional. `URL_XML_Padrao`, `TokenGaia`, `Vista_ChavePortal` e `Vista_CodigoCliente` não vieram: ver o Removido do CHANGELOG. |
 | `clientecidadeportal` | `AdvertiserCity` | |
 | `imoveltipo` | `PropertyType` | `Regras` vira `import_aliases`; ganha `is_residential`. |
-| `imovelinfra`, `imovelinfracondominio` | `Feature` | Uma tabela com `scope`. No imóvel vira M2M em vez de string `a;b;c`. |
+| `imovelinfra`, `imovelinfracondominio` | `Feature` | Uma tabela com `scope`. No imóvel vira M2M em vez de string `a;b;c`. Catálogo curado (D19): `import_aliases` guarda os nomes do feed aceitos; nome sem par fica em `Property.extra_features` / `extra_condominium_features` e é resumido em `RejectedFeature`. |
 | `imovel` + view `imovelportal` | `Property` | Preços de `varchar` para decimal. `Suite/Banheiro/Garagem` de varchar para inteiro. `ImovelTipo/Cidade/Bairro/UF` (texto denormalizado) descartados: ficam só as FKs + `neighborhood_name` para "outro bairro". `Imagem/Imagem_Mini/ImagemExcluir` (JSON) viram `PropertyPhoto`. `FeiraoImoveis/PrecoFeirao/FlagTeste/ImagemLocal/Regiao` descartados. Ganha `slug`, `title`, `status`, `published_at`. |
 | `imovelfoto` + JSON `imovel.Imagem` | `PropertyPhoto` | `NoImagem` vira `sort_order`; `Mini` vira `is_cover`. Fotos de XML ficam só em `source_url` (não hospedadas); apenas a capa recebe `thumbnail` no S3. Fotos enviadas pelo painel vão para `image`. |
 | `imoveltaxa` | `PropertyFee` | `Valor` decimal; `Obs` vira `period` (choices) + `notes`. |
