@@ -10,7 +10,7 @@ onde o admin vincula o nome a uma característica real. Decisão D19 do ARQUITET
 from __future__ import annotations
 
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 
 from django.db import transaction
 from django.utils import timezone
@@ -84,7 +84,7 @@ def sync_rejected_features():
     Returns:
         quantidade de nomes rejeitados depois do recálculo
     """
-    counts, display = Counter(), {}
+    counts, spellings = Counter(), defaultdict(Counter)
     rows = (
         Property.objects.filter(deleted_at__isnull=True)
         .exclude(extra_features=[], extra_condominium_features=[])
@@ -96,7 +96,14 @@ def sync_rejected_features():
                 key = normalize_name(name)[:NAME_MAX_LENGTH]
                 if key:
                     counts[(scope, key)] += 1
-                    display.setdefault((scope, key), str(name)[:NAME_MAX_LENGTH])
+                    spellings[(scope, key)][str(name)[:NAME_MAX_LENGTH]] += 1
+
+    # Grafia exibida: a mais usada; no empate, a primeira em ordem alfabética (maiúscula
+    # antes). Não depende da ordem em que o banco devolve os imóveis.
+    display = {
+        pair: min(by_name.items(), key=lambda item: (-item[1], item[0]))[0]
+        for pair, by_name in spellings.items()
+    }
 
     now = timezone.now()
     current = {(r.scope, r.key): r for r in RejectedFeature.objects.all()}
