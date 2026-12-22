@@ -26,6 +26,12 @@ MEDIA_URL = "/media/"
 env_path = BASE_DIR / ".env"
 load_dotenv(env_path)
 
+# Com AWS_SECRETS_MANAGER_SECRET_ID, completa o ambiente com o secret da AWS
+# (só o que o ambiente e o .env não definiram). Ver config/aws_secrets.py.
+from config.aws_secrets import load_aws_secrets  # noqa: E402
+
+load_aws_secrets()
+
 
 def env_bool(name, default=False):
     raw = os.getenv(name)
