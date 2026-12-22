@@ -82,7 +82,7 @@ class PortalSerializer(serializers.ModelSerializer):
 
 
 class PortalListSerializer(serializers.ModelSerializer):
-    main_city_name = serializers.CharField(source="main_city.name", read_only=True)
+    main_city_name = serializers.CharField(source="main_city.name", read_only=True, allow_null=True)
     logo_url = ImageUrlField(source="logo")
 
     class Meta:
@@ -102,7 +102,7 @@ class PortalListSerializer(serializers.ModelSerializer):
 
 
 class PortalDetailSerializer(serializers.ModelSerializer):
-    main_city_name = serializers.CharField(source="main_city.name", read_only=True)
+    main_city_name = serializers.CharField(source="main_city.name", read_only=True, allow_null=True)
     cities = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     combined_portals = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     menu_items = PortalMenuItemSerializer(many=True, read_only=True)

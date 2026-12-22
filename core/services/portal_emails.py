@@ -20,7 +20,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
-from core.models import Advertiser, Dispatch, Portal, PropertyPhoto
+from core.models import NO_MAIN_CITY_REGION, Advertiser, Dispatch, Portal, PropertyPhoto
 from core.services import dispatch_log
 from core.services.dispatch_log import DispatchRun
 from core.services.portal_urls import absolute_media_url, portal_site_url
@@ -32,6 +32,8 @@ PURPOSE_LABELS = {"SALE": "Comprar", "RENT": "Alugar", "SEASONAL": "Temporada"}
 CONTACT_PREFERENCE_LABELS = {"WHATSAPP": "WhatsApp", "PHONE": "Telefone", "EMAIL": "E-mail"}
 # Mesma cor que o site usa quando o portal não tem cor cadastrada (``portal-web``: ``mappers.ts``).
 DEFAULT_PRIMARY_COLOR = "#204860"
+# Destaque do e-mail de interesse no imóvel (sempre claro): verde-azulado no lugar do azul-marinho.
+INQUIRY_ACCENT_COLOR = "#0e7490"
 AUTOMATIC_NOTE = "Este e-mail é enviado automaticamente, por favor não responda."
 
 
@@ -150,7 +152,7 @@ def _region(portal: Portal) -> str:
         if len(names) > 1:
             return f"{', '.join(names[:-1])} e {names[-1]}"
     city = portal.main_city
-    return f"{city.name}/{city.state.code}" if city else portal.name
+    return f"{city.name}/{city.state.code}" if city else NO_MAIN_CITY_REGION
 
 
 # ---------------------------------------------------------------------------
@@ -412,6 +414,7 @@ def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> i
         tags=["inquiry"],
         template="property_inquiry.html",
         context={
+            "primary_color": INQUIRY_ACCENT_COLOR,
             "preheader": f"Imóvel {code}: {inquiry.message}"[:140],
             "lead_name": inquiry.name,
             "lead_email": inquiry.email,

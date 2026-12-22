@@ -19,7 +19,8 @@ Query params: `search` (`name`, `slug`, `domain`), `is_active`, `main_city`
 (UUID), `ordering` (`name`, `slug`, `domain`, `created_at`), `page`, `page_size`.
 
 `data.results[]`: `id`, `name`, `slug`, `domain`, `is_active`, `main_city`
-(UUID), `main_city_name`, `email`, `logo_url`, `created_at`.
+(UUID ou `null`), `main_city_name` (`null` sem cidade principal), `email`, `logo_url`,
+`created_at`.
 
 ## GET /api/v1/portals/{id}/
 
@@ -38,8 +39,11 @@ vazio = `email`), `phone`, `whatsapp`, `address`, `seo_title`, `seo_description`
 
 ## POST /api/v1/portals/
 
-Obrigatórios: `slug` (único), `name`, `domain` (único), `main_city` (UUID),
-`email`, `seo_title`, `seo_description`.
+Obrigatórios: `slug` (único), `name`, `domain` (único), `email`, `seo_title`,
+`seo_description`.
+
+`main_city` (UUID) é opcional: `null` deixa o portal sem cidade principal e o
+site passa a falar em "Região Serrana do RJ" ("imóveis na Região Serrana do RJ").
 
 Opcionais: `extra_domains` (lista), `is_active` (default `true`), `cities`
 (lista de UUID — vira `PortalCity` na ordem enviada), `combined_portals`

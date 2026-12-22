@@ -15,6 +15,9 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Adicionado
+- **Portal sem cidade principal.** `Portal.main_city` passa a aceitar vazio (`null=True, blank=True`);
+  nesse caso o site fala em "Região Serrana do RJ" (`core.models.NO_MAIN_CITY_REGION`), com "na"/"da"
+  no lugar de "em"/"de", e o e-mail de boas-vindas usa a mesma região. **Requer migration nova do `core`.**
 - **Catálogo de características curado (D19).** `Feature.import_aliases` (nomes do feed aceitos,
   editáveis no admin), `Property.extra_features` / `extra_condominium_features` (nomes do feed sem
   par no catálogo, mostrados só naquele anúncio) e `RejectedFeature` (resumo desses nomes, com a

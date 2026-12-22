@@ -491,6 +491,10 @@ class Neighborhood(LegacyIdMixin, AbstractModel):
 # =============================================================================
 
 
+#: Região exibida pelos portais sem cidade principal ("imóveis na Região Serrana do RJ").
+NO_MAIN_CITY_REGION = "Região Serrana do RJ"
+
+
 class Portal(LegacyIdMixin, AbstractModel):
     """Legado: ``Portal`` + ``Global.php`` de cada cidade.
 
@@ -503,7 +507,10 @@ class Portal(LegacyIdMixin, AbstractModel):
     extra_domains = models.JSONField(default=list, blank=True)
     is_active = models.BooleanField(default=True)
 
-    main_city = models.ForeignKey("core.City", on_delete=models.PROTECT, related_name="portals_as_main")
+    # Vazio: portal regional, sem cidade principal; o site fala em ``NO_MAIN_CITY_REGION``.
+    main_city = models.ForeignKey(
+        "core.City", on_delete=models.PROTECT, null=True, blank=True, related_name="portals_as_main"
+    )
     cities = models.ManyToManyField("core.City", through="core.PortalCity", related_name="portals")
     combined_portals = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="aggregated_by")
     show_city_filter = models.BooleanField(default=False)

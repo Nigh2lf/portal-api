@@ -31,7 +31,8 @@ de anunciantes `is_published` cujo `portal` é o próprio portal ou um dos
 ## GET /api/v1/public/portals/{slug}/
 
 `data`: `id`, `slug`, `name`, `domain`, `extra_domains[]`, `main_city`
-(`{id, name, slug, state_code}`), `cities[]` (idem), `combined_portals[]`
+(`{id, name, slug, state_code}` ou `null`: portal sem cidade principal, o site
+usa "Região Serrana do RJ"), `cities[]` (idem), `combined_portals[]`
 (UUIDs), `show_city_filter`, `email`, `phone`, `whatsapp`, `address`,
 `seo_title`, `seo_description`, `seo_keywords`, `about_text`, `facebook_url`,
 `instagram_url`, `ga4_measurement_id`, `recaptcha_site_key`, `logo_url`,
