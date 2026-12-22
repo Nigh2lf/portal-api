@@ -115,6 +115,9 @@ class AdvertiserListSerializer(serializers.ModelSerializer):
     plan_name = serializers.CharField(source="plan.name", read_only=True)
     portal_name = serializers.CharField(source="portal.name", read_only=True)
     properties_count = serializers.IntegerField(read_only=True)
+    xml_import_status = serializers.CharField(read_only=True)
+    last_run_status = serializers.CharField(read_only=True, allow_null=True)
+    last_run_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
     class Meta:
         model = Advertiser
@@ -131,6 +134,9 @@ class AdvertiserListSerializer(serializers.ModelSerializer):
             "portal_name",
             "is_published",
             "properties_count",
+            "xml_import_status",
+            "last_run_status",
+            "last_run_at",
             "created_at",
         )
 

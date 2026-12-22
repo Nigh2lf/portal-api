@@ -18,12 +18,22 @@ Só anunciantes não excluídos (`deleted_at IS NULL`).
 
 Query params: `search` (`name`, `slug`, `email`, `document`, `contact_name`),
 `portal` (UUID), `plan` (UUID), `type` (`OWNER` | `BROKER` | `AGENCY`),
-`is_published`, `has_hotsite`, `ordering` (`name`, `slug`, `type`, `email`,
-`is_published`, `created_at`), `page`, `page_size`.
+`is_published`, `has_hotsite`, `xml_import_status` (`ACTIVE` | `NOT_PUBLISHED` |
+`INACTIVE` | `NO_XML`), `last_run_status` (`RUNNING` | `SUCCESS` | `FAILED` |
+`CANCELLED` | `SKIPPED` | `NONE` = nunca importou), `ordering` (`name`, `slug`,
+`type`, `email`, `is_published`, `created_at`, `xml_import_status`,
+`last_run_status`, `last_run_at`), `page`, `page_size`.
 
 `data.results[]`: `id`, `name`, `slug`, `type`, `email`, `phone`, `plan`
 (UUID), `plan_name`, `portal` (UUID), `portal_name`, `is_published`, `properties_count`,
-`created_at`.
+`xml_import_status`, `last_run_status`, `last_run_at`, `created_at`.
+
+`xml_import_status` diz se o anunciante entra na importação XML da madrugada (mesma regra
+de `advertisers_with_xml`): `ACTIVE` publicado, com URL de XML e integração ativa;
+`NOT_PUBLISHED` XML e integração ativos, mas não publicado; `INACTIVE` com XML e
+integração desativada; `NO_XML` sem integração ou sem URL. `last_run_status` e
+`last_run_at` vêm da execução mais recente (`XmlImportRun`), `null` quando nunca
+importou. Anotações em `core/modules/advertiser/filters.py`.
 
 ## GET /api/v1/advertisers/{id}/
 

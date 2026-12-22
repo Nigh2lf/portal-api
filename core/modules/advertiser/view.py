@@ -8,6 +8,7 @@ from core.classes.exception_handler import envelope_success
 from core.classes.lookup_options import LookupOptionsMixin
 from core.classes.permission import CustomPermissionClass
 from core.models import Advertiser, Property
+from core.modules.advertiser.filters import AdvertiserFilter, with_import_status
 from core.modules.advertiser.serializer import (
     AdvertiserDetailSerializer,
     AdvertiserListSerializer,
@@ -22,8 +23,18 @@ class AdvertiserViewSet(LookupOptionsMixin, BaseModelViewSet):
     permission_classes = [IsAuthenticated, CustomPermissionClass]
     serializer_class = AdvertiserSerializer
     search_fields = ["name", "slug", "email", "document", "contact_name"]
-    filterset_fields = ["portal", "plan", "type", "is_published", "has_hotsite"]
-    ordering_fields = ["name", "slug", "type", "email", "is_published", "created_at"]
+    filterset_class = AdvertiserFilter
+    ordering_fields = [
+        "name",
+        "slug",
+        "type",
+        "email",
+        "is_published",
+        "created_at",
+        "xml_import_status",
+        "last_run_status",
+        "last_run_at",
+    ]
     ordering = ("name",)
 
     def get_serializer_class(self):
@@ -46,7 +57,9 @@ class AdvertiserViewSet(LookupOptionsMixin, BaseModelViewSet):
             .select_related("plan", "portal")
             .annotate(properties_count=Coalesce(Subquery(totals, output_field=IntegerField()), 0))
         )
-        if self.action in ("list", "options_list"):
+        if self.action == "list":
+            return with_import_status(queryset)
+        if self.action == "options_list":
             return queryset
         return queryset.select_related(
             "user", "integration", "integration__integrator"
