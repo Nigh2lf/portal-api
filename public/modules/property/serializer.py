@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from core.classes.serializer_fields import image_url
+from core.classes.serializer_fields import PhoneField, image_url
 from core.models import Advertiser, Property, PropertyFee, PropertyPhoto
 from core.modules.property.serializer import photo_display_url
 from public.modules.portal.serializer import PublicPropertyCardSerializer
@@ -165,7 +165,7 @@ class PublicInquirySerializer(serializers.Serializer):
     property = serializers.UUIDField()
     name = serializers.CharField(max_length=150)
     email = serializers.EmailField(max_length=120)
-    phone = serializers.CharField(max_length=30, allow_blank=True, required=False, default="")
+    phone = PhoneField(require_area_code=False, required=False, allow_blank=True, default="")
     message = serializers.CharField(max_length=4000)
     contact_preferences = serializers.ListField(
         child=serializers.ChoiceField(choices=["WHATSAPP", "PHONE", "EMAIL"]), required=False, default=list

@@ -59,7 +59,9 @@ class LeadService:
 
     def create_property_request(self, data):
         """
-        Grava a encomenda de imóvel do visitante (sem anunciante; pode ser repassada aos parceiros)
+        Grava a encomenda de imóvel do visitante e avisa o portal
+
+        Os parceiros não recebem na hora: o admin escolhe quem recebe e repassa.
 
         Args:
             data: dados validados pelo PublicPropertyRequestSerializer
@@ -83,7 +85,6 @@ class LeadService:
             is_in_condominium=data.get("is_in_condominium"),
             funding=data.get("funding", ""),
             message=data.get("message", ""),
-            is_partner_broadcast=data.get("is_partner_broadcast", False),
             **audit,
         )
         dispatch_after_commit(send_property_request_emails, request.pk)

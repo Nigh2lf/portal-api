@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from core.classes.serializer_fields import ImageUrlField
+from core.classes.serializer_fields import ImageUrlField, PhoneField
 from core.models import Advertiser, AdvertiserIntegration, City
 
 ADVERTISER_WRITE_FIELDS = (
@@ -91,6 +91,9 @@ class AdvertiserSerializer(serializers.ModelSerializer):
         many=True, queryset=City.objects.all(), required=False, source="advertiser_cities"
     )
     logo_url = ImageUrlField(source="logo")
+    phone = PhoneField(required=False, allow_blank=True)
+    phone_secondary = PhoneField(required=False, allow_blank=True)
+    whatsapp = PhoneField(required=False, allow_blank=True)
 
     class Meta:
         model = Advertiser

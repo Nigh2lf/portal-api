@@ -135,9 +135,8 @@ def test_dispatch_stays_pending_until_delivery_and_failure_is_recorded(portal, m
     assert (dispatch.status, dispatch.attempts, dispatch.response) == ("FAILED", 1, "Brevo HTTP 401")
 
 
-def test_partner_request_records_each_recipient(api_client, portal, outbox, django_capture_on_commit_callbacks):
-    alfa = make_advertiser(portal, "Alfa", receives=True)
-    make_advertiser(portal, "Beta", receives=True)
+def test_property_request_records_only_portal_notice(api_client, portal, outbox, django_capture_on_commit_callbacks):
+    make_advertiser(portal, "Alfa", receives=True)
 
     with django_capture_on_commit_callbacks(execute=True):
         r = api_client.post(
@@ -147,11 +146,8 @@ def test_partner_request_records_each_recipient(api_client, portal, outbox, djan
         )
 
     assert r.status_code == 201, r.content
-    rows = {d.recipient: d for d in Dispatch.objects.all()}
-    assert sorted(rows) == ["alfa@x.test", "beta@x.test", "contato@petropolis.test"]
-    assert rows["alfa@x.test"].kind == "property_request_partner"
-    assert rows["alfa@x.test"].advertiser_id == alfa.pk
-    assert all(d.status == "SENT" for d in rows.values())
+    dispatch = Dispatch.objects.get()
+    assert (dispatch.recipient, dispatch.kind, dispatch.status) == ("contato@petropolis.test", "property_request", "SENT")
 
 
 def test_vista_and_inquiry_email_are_linked_to_lead(api_client, listed_property, outbox, mocker, django_capture_on_commit_callbacks):

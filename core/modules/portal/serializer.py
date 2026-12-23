@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from core.classes.serializer_fields import ImageUrlField
+from core.classes.serializer_fields import ImageUrlField, PhoneField
 from core.models import City, Portal, PortalMenuItem
 
 
@@ -12,6 +12,8 @@ class PortalMenuItemSerializer(serializers.ModelSerializer):
 
 
 class PortalSerializer(serializers.ModelSerializer):
+    phone = PhoneField(required=False, allow_blank=True)
+    whatsapp = PhoneField(required=False, allow_blank=True)
     extra_domains = serializers.ListField(
         child=serializers.CharField(max_length=120), required=False
     )

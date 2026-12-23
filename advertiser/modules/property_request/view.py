@@ -5,6 +5,7 @@ from advertiser.services import CurrentAdvertiserMixin
 from core.classes.base_viewset import BaseModelViewSet
 from core.classes.permission import CustomPermissionClass
 from core.models import PropertyRequest
+from core.services.property_requests import requests_sent_to
 
 
 class AdvertiserPropertyRequestViewSet(CurrentAdvertiserMixin, BaseModelViewSet):
@@ -23,6 +24,5 @@ class AdvertiserPropertyRequestViewSet(CurrentAdvertiserMixin, BaseModelViewSet)
         advertiser = self.advertiser
         if not advertiser.receives_property_requests:
             return PropertyRequest.objects.none()
-        return PropertyRequest.objects.alive().filter(
-            is_partner_broadcast=True, portal_id=advertiser.portal_id
-        ).select_related("property_type", "city", "neighborhood")
+        # Só as encomendas que o admin repassou a este anunciante.
+        return requests_sent_to(advertiser).select_related("property_type", "city", "neighborhood")

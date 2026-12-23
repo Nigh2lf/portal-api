@@ -8,8 +8,9 @@ Usuário sem anunciante: `404` "Usuário sem cadastro de anunciante.".
 
 Fontes: `PropertyView` (visualizações), `PropertyContactClick` (cliques em
 telefone/WhatsApp), `PropertyInquiry` (mensagens) do anunciante e
-`PropertyRequest` parceiro (`is_partner_broadcast`) do portal do anunciante —
-estas só contam se o anunciante tem `receives_property_requests`. Agrupamento
+`PropertyRequest` que o admin repassou ao anunciante (envio `SENT` de tipo
+`property_request_partner`), pela data da encomenda — estas só contam se o
+anunciante tem `receives_property_requests`. Agrupamento
 por mês/dia em `America/Sao_Paulo`.
 
 | Método | URL | Permissão |

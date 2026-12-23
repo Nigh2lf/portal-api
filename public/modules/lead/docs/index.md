@@ -40,9 +40,9 @@ Formulários do `portal-web`. Toda resposta usa o envelope
 - **E-mails** (`core/services/portal_emails.py`, em thread depois do commit):
   - contato: ao e-mail do portal, `Reply-To` = visitante, assunto
     `[Contato Site] - <assunto>`;
-  - encomenda: ao portal; com `is_partner_broadcast`, também um e-mail para cada
-    anunciante publicado com `receives_property_requests` do portal ou dos
-    portais combinados, `Reply-To` = visitante;
+  - encomenda: só ao portal, `Reply-To` = visitante. Os anunciantes parceiros
+    não recebem na hora: o admin escolhe quem recebe e repassa
+    (`POST /api/v1/property-requests/{id}/send-to-partners/`);
   - quero anunciar: ao portal, `Reply-To` = interessado.
 - Sucesso: `201` com `data = {id}` (UUID do registro criado).
 
@@ -70,10 +70,11 @@ Body:
 | `is_in_condominium` | bool \| null | não | |
 | `funding` | `FINANCING` \| `CASH` \| `FGTS` \| `EXCHANGE` \| `""` | não | padrão `""` |
 | `message` | string ≤4000 | não | |
-| `is_partner_broadcast` | bool | não | padrão `false`; marca a encomenda para repasse aos parceiros |
 | `recaptcha_token` | string | com `RECAPTCHA_SECRET_KEY` | ação `encomenda` |
 
 `advertiser` fica sempre `null` (encomenda ao portal, não a um anunciante).
+`is_partner_broadcast` não é mais aceito: se vier, é ignorado (até 2026-12-22 o
+formulário "parceiro" mandava a encomenda a todos os parceiros na hora).
 
 ## POST .../advertiser-leads/
 

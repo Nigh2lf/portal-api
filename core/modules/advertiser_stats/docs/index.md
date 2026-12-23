@@ -33,7 +33,7 @@ Entram os anunciantes publicados e não excluídos.
   `type_label`, `portal`, `portal_name`, `logo_url`, `email` (vazio quando o anunciante não
   tem e-mail real, ou seja, não pode receber), `notify_by_email`, `properties` (ativos hoje),
   `views`, `phone_clicks`, `whatsapp_clicks`, `inquiries`, `property_requests` (encomendas
-  "parceiro" do portal, só para quem recebe encomendas), `total_leads` (telefone + WhatsApp +
+  criadas no período que o admin repassou ao anunciante), `total_leads` (telefone + WhatsApp +
   mensagens + encomendas), `performance` (`total_leads / properties × 100`, 2 casas; `null`
   sem imóveis) e `suggested` (vem marcado para envio: tem e-mail, tem imóvel e teve telefone,
   WhatsApp ou mensagem no período; regra do legado, sem olhar `notify_by_email`).

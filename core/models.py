@@ -1031,8 +1031,8 @@ class ContactMessage(LegacyIdMixin, SubmissionAuditMixin, SoftDeleteMixin, Abstr
 class PropertyRequest(LegacyIdMixin, SubmissionAuditMixin, SoftDeleteMixin, AbstractModel):
     """Legado: ``EncomendaImovel`` + campos de encomenda em ``Contato``.
 
-    ``is_partner_broadcast`` = versão "parceiro", enviada aos anunciantes com
-    ``receives_property_requests``.
+    ``is_partner_broadcast`` = já repassada pelo admin a algum anunciante parceiro; quem
+    recebeu fica em ``Dispatch`` (``core/services/property_requests.py``).
     """
 
     class Funding(models.TextChoices):

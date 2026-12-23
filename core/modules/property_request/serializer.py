@@ -90,3 +90,7 @@ class PropertyRequestDetailSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+
+class PropertyRequestSendToPartnersSerializer(serializers.Serializer):
+    advertisers = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=1000)

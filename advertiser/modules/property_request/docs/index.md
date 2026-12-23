@@ -14,9 +14,10 @@ Usuário sem anunciante: `404` "Usuário sem cadastro de anunciante.".
 
 ## GET /api/v1/advertiser/property-requests/
 
-Encomendas "parceiro" (`is_partner_broadcast = true`) do portal do anunciante.
-Se o anunciante não tem `receives_property_requests`, a lista vem vazia
-(`count = 0`).
+Encomendas que o admin repassou a este anunciante (e-mail `SENT` em
+`Dispatch` de tipo `property_request_partner`; ver
+`core/modules/property_request/docs/index.md`). Se o anunciante não tem
+`receives_property_requests`, a lista vem vazia (`count = 0`).
 
 Query params: `purpose` (`SALE` | `RENT` | `SEASONAL`), `created_at__gte`,
 `created_at__lte`, `search` (`name`, `email`, `phone`, `message`), `ordering`

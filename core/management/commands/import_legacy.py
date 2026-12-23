@@ -59,6 +59,7 @@ from core.models import (
 from core.modules.property.service.property_service import PropertyService
 from core.services import grant_advertiser_access, unique_slug
 from core.services.images import download
+from core.services.phones import normalize_phone
 from core.services.public_cache import invalidation_batch
 
 LEGACY_FILES_BASE = "https://www.petropolisimoveis.com/"
@@ -553,8 +554,8 @@ class Command(BaseCommand):
                     main_city=main_city,
                     show_city_filter=defaults.get("show_city_filter", False),
                     email=r["Email"] or "",
-                    phone="(24) 2222-4299",
-                    whatsapp="5524922224299",
+                    phone="2422224299",
+                    whatsapp="24922224299",
                     address="Estr. União e Indústria, 9300/12 - Itaipava, Petrópolis - RJ, 25730-735",
                     seo_title=defaults.get("seo_title", r["Portal"]),
                     seo_description=defaults.get("seo_description", r["Portal"]),
@@ -607,9 +608,9 @@ class Command(BaseCommand):
             advertiser.name = name
             advertiser.document = re.sub(r"\D", "", r["CNPJ"] or "")[:14]
             advertiser.email = email
-            advertiser.phone = r["Telefone"] or ""
-            advertiser.phone_secondary = r["Telefone2"] or ""
-            advertiser.whatsapp = re.sub(r"\D", "", r["WhatsApp"] or "")
+            advertiser.phone = normalize_phone(r["Telefone"])
+            advertiser.phone_secondary = normalize_phone(r["Telefone2"])
+            advertiser.whatsapp = normalize_phone(r["WhatsApp"])
             site = (r["Site"] or "").strip()
             advertiser.website = site if not site or site.startswith("http") else f"https://{site}"
             advertiser.address = r["Endereco"] or ""

@@ -13,6 +13,7 @@ from core.models import (
     PropertyView,
     PropertyViewMonthly,
 )
+from core.services.property_requests import requests_sent_to
 
 STATS_TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -191,9 +192,8 @@ class AdvertiserStatsService:
     def _requests(self):
         if not self.advertiser.receives_property_requests:
             return PropertyRequest.objects.none()
-        return PropertyRequest.objects.alive().filter(
-            is_partner_broadcast=True, portal_id=self.advertiser.portal_id
-        )
+        # Só as encomendas que o admin repassou a este anunciante.
+        return requests_sent_to(self.advertiser)
 
     def _active_properties(self):
         return Property.objects.filter(

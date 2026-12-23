@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from core.classes.serializer_fields import PhoneField
 from core.models import Advertiser, AdvertiserIntegration, Plan
 
 
@@ -56,6 +57,10 @@ class AdvertiserMeSerializer(serializers.ModelSerializer):
 
 
 class AdvertiserMeUpdateSerializer(serializers.ModelSerializer):
+    phone = PhoneField(required=False, allow_blank=True)
+    phone_secondary = PhoneField(required=False, allow_blank=True)
+    whatsapp = PhoneField(required=False, allow_blank=True)
+
     class Meta:
         model = Advertiser
         fields = (

@@ -14,6 +14,23 @@ de qual versão deste boilerplate vocês saíram.
 
 ## [Unreleased]
 
+### Alterado
+- **Telefone gravado só com dígitos.** `PhoneField` (`core/classes/serializer_fields.py`) limpa a
+  máscara e o 55 do país ("(24) 99999-9116" → "24999999116") em portal, anunciante (admin, painel e
+  cadastro) e nos formulários de visitante. No admin, painel e cadastro exige DDD (10 ou 11 dígitos);
+  nos leads só limpa. `core/services/phones.py` formata na exibição (e-mails), e admin e site formatam
+  nas telas. A importação do legado também grava só dígitos. Para os registros antigos:
+  `manage.py normalize_phones` (simula) e `manage.py normalize_phones --apply` (grava).
+- **Encomenda de imóvel repassada pelo admin** (legado: `ImovelEncomenda.php` + `ImovelEncomenda2.php`).
+  O formulário do site manda a encomenda só ao portal; `is_partner_broadcast` não é mais aceito no
+  envio público. No admin, `GET /api/v1/property-requests/{id}/partners/` lista os anunciantes aptos
+  (publicados, "recebe encomendas", e-mail real) agrupados pela cidade do portal, com o último envio
+  de cada um, e `POST .../send-to-partners/` dispara aos escolhidos (`Dispatch`
+  `property_request_partner`; reenvio permitido). `is_partner_broadcast` passa a significar "já
+  repassada". O painel do anunciante e as estatísticas (do anunciante e do admin) contam só as
+  encomendas que chegaram a ele. Usa a permissão `CREATE` de `property_request`, que já existe; sem
+  migration.
+
 ### Adicionado
 - **Estatísticas por anunciante no admin** (`/api/v1/advertiser-stats/`, `view_name` `advertiser_stats`;
   legado: `Estatistica.php`). Resumo do período por imobiliária (imóveis, visualizações, telefone,

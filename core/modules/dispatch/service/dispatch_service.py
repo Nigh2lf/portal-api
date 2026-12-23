@@ -10,7 +10,7 @@ RESENDERS = {
     dispatch_log.KIND_VISTA_LEAD: forward_inquiry_to_vista,
     dispatch_log.KIND_CONTACT: portal_emails.send_contact_message_email,
     dispatch_log.KIND_PROPERTY_REQUEST: portal_emails.send_property_request_emails,
-    dispatch_log.KIND_PROPERTY_REQUEST_PARTNER: portal_emails.send_property_request_emails,
+    dispatch_log.KIND_PROPERTY_REQUEST_PARTNER: portal_emails.send_property_request_to_partners,
     dispatch_log.KIND_ADVERTISER_LEAD: portal_emails.send_advertiser_lead_email,
     dispatch_log.KIND_WELCOME: portal_emails.send_advertiser_welcome_emails,
     dispatch_log.KIND_NEW_ADVERTISER: portal_emails.send_advertiser_welcome_emails,

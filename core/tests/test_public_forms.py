@@ -15,6 +15,7 @@ from core.models import (
     PortalCity,
     Property,
     PropertyInquiry,
+    PropertyRequest,
     PropertyType,
     State,
 )
@@ -74,11 +75,10 @@ def test_contact_form_emails_portal_with_reply_to_visitor(api_client, portal, se
     assert sent[0]["sender_name"] == "Petrópolis Imóveis"
 
 
-def test_partner_request_goes_to_each_receiving_advertiser(api_client, portal, sent, django_capture_on_commit_callbacks):
+def test_property_request_only_notifies_portal(api_client, portal, sent, django_capture_on_commit_callbacks):
+    # Os parceiros recebem só quando o admin repassa; o antigo "is_partner_broadcast" é ignorado.
     make_advertiser(portal, "Alfa", receives=True)
     make_advertiser(portal, "Beta", receives=True)
-    make_advertiser(portal, "Gama", receives=False)
-    make_advertiser(portal, "Delta", receives=True, published=False)
 
     with django_capture_on_commit_callbacks(execute=True):
         r = api_client.post(
@@ -88,8 +88,9 @@ def test_partner_request_goes_to_each_receiving_advertiser(api_client, portal, s
         )
 
     assert r.status_code == 201, r.content
-    assert sorted(c["to_email"] for c in sent) == ["alfa@x.test", "beta@x.test", "contato@petropolis.test"]
-    assert all(c["reply_to"] == "caio@v.test" for c in sent)
+    assert [c["to_email"] for c in sent] == ["contato@petropolis.test"]
+    assert sent[0]["reply_to"] == "caio@v.test"
+    assert PropertyRequest.objects.get().is_partner_broadcast is False
 
 
 def test_failed_recaptcha_blocks_submission(api_client, portal, settings, mocker):

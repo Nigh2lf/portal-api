@@ -17,12 +17,12 @@ import re
 from urllib.parse import quote
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 
 from core.models import NO_MAIN_CITY_REGION, Advertiser, Dispatch, Portal, PropertyPhoto
 from core.services import dispatch_log
 from core.services.dispatch_log import DispatchRun
+from core.services.phones import format_phone, is_valid_phone, normalize_phone
 from core.services.portal_urls import absolute_media_url, portal_site_url
 from core.services.services_emails import send_template_email
 
@@ -182,7 +182,7 @@ def send_contact_message_email(message_id, run: DispatchRun | None = None) -> in
             "rows": _rows(
                 _row("Nome", message.name),
                 _row("E-mail", message.email),
-                _row("Telefone", message.phone),
+                _row("Telefone", format_phone(message.phone)),
                 _row("Assunto", message.subject),
             ),
             "message": message.message,
@@ -198,7 +198,7 @@ def _property_request_rows(request):
     return _rows(
         _row("Nome", request.name),
         _row("E-mail", request.email),
-        _row("Telefone", request.phone),
+        _row("Telefone", format_phone(request.phone)),
         _row("Objetivo", PURPOSE_LABELS.get(request.purpose, request.purpose)),
         _row("Tipo", request.property_type.name if request.property_type_id else ""),
         _row("Cidade", request.city.name if request.city_id else ""),
@@ -209,41 +209,86 @@ def _property_request_rows(request):
     )
 
 
-def property_request_recipients(portal: Portal):
-    """Anunciantes que recebem a encomenda "parceiro": publicados, com o recurso no plano, do portal ou dos combinados."""
-    portal_ids = [portal.pk, *portal.combined_portals.values_list("pk", flat=True)]
-    return (
-        Advertiser.objects.alive()
-        .filter(portal_id__in=portal_ids, is_published=True, receives_property_requests=True)
-        .exclude(Q(email="") | Q(email__endswith="@sem-email.local"))
-        .only("id", "name", "email")
-        .order_by("name")
-    )
-
-
-def send_property_request_emails(request_id, run: DispatchRun | None = None) -> int:
-    """
-    Encomenda de imóvel: ao portal sempre; na versão "parceiro", também a cada anunciante
-    que recebe encomendas (legado: ``ImovelEncomenda.php`` e ``ImovelEncomenda2.php``)
-
-    Returns:
-        quantidade de e-mails aceitos pelo provedor
-    """
+def _load_property_request(request_id):
     from core.models import PropertyRequest
 
-    request = (
+    return (
         PropertyRequest.objects.select_related("portal", "property_type", "city", "neighborhood")
         .filter(pk=request_id)
         .first()
     )
+
+
+def _property_request_subject(request) -> str:
+    return f"[Encomenda de imóveis] - {request.portal.name}"
+
+
+def send_property_request_emails(request_id, run: DispatchRun | None = None) -> int:
+    """
+    Encomenda de imóvel do site: aviso ao portal (legado: ``ImovelEncomenda.php``)
+
+    Os parceiros não recebem na hora: o admin escolhe quem recebe e dispara com
+    ``send_property_request_to_partners`` (legado: ``ImovelEncomenda2.php``).
+
+    Returns:
+        quantidade de e-mails aceitos pelo provedor
+    """
+    request = _load_property_request(request_id)
+    if request is None:
+        return 0
+    portal = request.portal
+    return _send(
+        portal,
+        kind=dispatch_log.KIND_PROPERTY_REQUEST,
+        run=run,
+        source=request,
+        to_email=portal.email,
+        to_name=portal.name,
+        subject=_property_request_subject(request),
+        reply_to=request.email,
+        tags=["property_request"],
+        context={
+            "heading": "Nova encomenda de imóvel",
+            "rows": _property_request_rows(request),
+            "message": request.message,
+            "message_label": "Observações",
+            "note": "Para repassar aos anunciantes parceiros, abra a encomenda no admin e escolha quem recebe.",
+            "footer_note": f"Encomenda enviada pelo site do {portal.name}.",
+        },
+    )
+
+
+def send_property_request_to_partners(
+    request_id, run: DispatchRun | None = None, advertiser_ids=None
+) -> int:
+    """
+    Repassa a encomenda aos anunciantes parceiros escolhidos no admin
+
+    Só recebe quem ainda está apto (``property_requests.partner_candidates``). No reenvio
+    pelo admin (``run.only``) o destinatário é o anunciante daquela linha.
+
+    Args:
+        request_id: id da encomenda
+        run: modo da execução (registrar pendentes, entregar ou reenviar uma linha)
+        advertiser_ids: anunciantes escolhidos (ignorado no reenvio)
+
+    Returns:
+        quantidade de e-mails aceitos pelo provedor
+    """
+    from core.services.property_requests import partner_candidates
+
+    if run is not None and run.only is not None:
+        advertiser_ids = [run.only.advertiser_id] if run.only.advertiser_id else []
+    if not advertiser_ids:
+        return 0
+    request = _load_property_request(request_id)
     if request is None:
         return 0
     portal = request.portal
     rows = _property_request_rows(request)
-    subject = f"[Encomenda de imóveis] - {portal.name}"
+    subject = _property_request_subject(request)
+    partners = partner_candidates().filter(pk__in=advertiser_ids).select_related("portal").order_by("name")
     sent = 0
-
-    partners = list(property_request_recipients(portal)) if request.is_partner_broadcast else []
     for advertiser in partners:
         sent += _send(
             portal,
@@ -263,32 +308,10 @@ def send_property_request_emails(request_id, run: DispatchRun | None = None) -> 
                 "rows": rows,
                 "message": request.message,
                 "message_label": "Observações",
-                "footer_note": f"Você recebe encomendas de imóveis porque seu plano no {portal.name} inclui esse recurso.",
+                "footer_note": f"Você recebe encomendas de imóveis porque seu plano no {advertiser.portal.name} "
+                "inclui esse recurso.",
             },
         )
-
-    partner_note = (
-        f"Encomenda enviada a {len(partners)} anunciante(s) parceiro(s)." if request.is_partner_broadcast else ""
-    )
-    sent += _send(
-        portal,
-        kind=dispatch_log.KIND_PROPERTY_REQUEST,
-        run=run,
-        source=request,
-        to_email=portal.email,
-        to_name=portal.name,
-        subject=subject,
-        reply_to=request.email,
-        tags=["property_request"],
-        context={
-            "heading": "Nova encomenda de imóvel",
-            "rows": rows,
-            "message": request.message,
-            "message_label": "Observações",
-            "note": partner_note,
-            "footer_note": f"Encomenda enviada pelo site do {portal.name}.",
-        },
-    )
     return sent
 
 
@@ -315,7 +338,7 @@ def send_advertiser_lead_email(lead_id, run: DispatchRun | None = None) -> int:
             "rows": _rows(
                 _row("Nome", lead.name),
                 _row("E-mail", lead.email),
-                _row("Telefone", lead.phone),
+                _row("Telefone", format_phone(lead.phone)),
                 _row("Imobiliária", lead.company),
             ),
             "message": lead.message,
@@ -334,18 +357,6 @@ def _cover_url(property_obj) -> str:
     if photo is None:
         return ""
     return absolute_media_url(photo.thumbnail) or absolute_media_url(photo.image) or photo.source_url
-
-
-def _national_phone(value: str) -> str:
-    """DDD + número (10 ou 11 dígitos), sem o ``55``; vazio se não for um telefone brasileiro válido."""
-    digits = re.sub(r"\D", "", value or "").lstrip("0")
-    if len(digits) in (12, 13) and digits.startswith("55"):
-        digits = digits[2:]
-    return digits if len(digits) in (10, 11) else ""
-
-
-def _format_phone(digits: str) -> str:
-    return f"({digits[:2]}) {digits[2:-4]}-{digits[-4:]}"
 
 
 def _count(value, singular: str, plural: str) -> str:
@@ -393,7 +404,8 @@ def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> i
     prop = inquiry.property
     code = inquiry.property_reference_code or (prop.reference_code if prop else "")
     site = portal_site_url(portal)
-    phone = _national_phone(inquiry.phone)
+    phone = normalize_phone(inquiry.phone)
+    phone = phone if is_valid_phone(phone) else ""
     reply_subject = quote(f"Seu interesse no imóvel {code} - {portal.name}")
     greeting = quote(f"Olá, {inquiry.name}! Recebi seu contato sobre o imóvel {code} pelo {portal.name}.")
     preferences = ", ".join(CONTACT_PREFERENCE_LABELS.get(p, p) for p in inquiry.contact_preferences or [])
@@ -418,7 +430,7 @@ def send_property_inquiry_email(inquiry_id, run: DispatchRun | None = None) -> i
             "preheader": f"Imóvel {code}: {inquiry.message}"[:140],
             "lead_name": inquiry.name,
             "lead_email": inquiry.email,
-            "lead_phone": _format_phone(phone) if phone else inquiry.phone,
+            "lead_phone": format_phone(inquiry.phone),
             "phone_url": f"tel:+55{phone}" if phone else "",
             "preferences": preferences,
             "message": inquiry.message,
@@ -482,7 +494,7 @@ def send_advertiser_welcome_emails(advertiser_id, run: DispatchRun | None = None
                 _row("Nome", advertiser.name),
                 _row("Tipo", advertiser.get_type_display()),
                 _row("E-mail", advertiser.email),
-                _row("Telefone", advertiser.phone),
+                _row("Telefone", format_phone(advertiser.phone)),
                 _row("Plano", advertiser.plan.name),
                 _row("Cupom de desconto", advertiser.coupon),
                 _row("Situação", "Publicado" if advertiser.is_published else "Aguardando ativação do plano"),

@@ -24,12 +24,12 @@ from core.models import (
     Property,
     PropertyContactClick,
     PropertyInquiry,
-    PropertyRequest,
     PropertyView,
     PropertyViewMonthly,
 )
 from core.services.portal_emails import send_monthly_report_email
 from core.services.portal_urls import absolute_media_url
+from core.services.property_requests import sent_counts_by_advertiser
 
 logger = logging.getLogger(__name__)
 
@@ -103,14 +103,8 @@ class AdvertiserStatsSummaryService:
                 phone[row["advertiser_id"]] = row["total"]
             elif row["channel"] == ContactChannel.WHATSAPP:
                 whatsapp[row["advertiser_id"]] = row["total"]
-        # Encomendas: a versão "parceiro" vai a todo anunciante do portal que recebe encomendas.
-        requests_by_portal = dict(
-            PropertyRequest.objects.alive()
-            .filter(in_range, is_partner_broadcast=True)
-            .values("portal_id")
-            .annotate(total=Count("id"))
-            .values_list("portal_id", "total")
-        )
+        # Encomendas: as que o admin repassou a cada anunciante (criadas no período).
+        requests, requests_total = sent_counts_by_advertiser(in_range, ids)
 
         rows = []
         owners = {"count": 0, "properties": 0, "views": 0, "phone_clicks": 0, "whatsapp_clicks": 0, "inquiries": 0, "total_leads": 0}
@@ -131,9 +125,7 @@ class AdvertiserStatsSummaryService:
                 "phone_clicks": phone.get(pk, 0),
                 "whatsapp_clicks": whatsapp.get(pk, 0),
                 "inquiries": inquiries.get(pk, 0),
-                "property_requests": requests_by_portal.get(advertiser.portal_id, 0)
-                if advertiser.receives_property_requests
-                else 0,
+                "property_requests": requests.get(pk, 0),
             }
             row["total_leads"] = row["phone_clicks"] + row["whatsapp_clicks"] + row["inquiries"] + row["property_requests"]
             row["performance"] = round(row["total_leads"] / row["properties"] * 100, 2) if row["properties"] else None
@@ -158,8 +150,7 @@ class AdvertiserStatsSummaryService:
             for key in ("properties", "views", "phone_clicks", "whatsapp_clicks", "inquiries")
         }
         # Encomendas: cada encomenda conta uma vez no total, não uma por anunciante que a recebeu.
-        portal_ids = {a.portal_id for a in advertisers}
-        totals["property_requests"] = sum(total for portal_id, total in requests_by_portal.items() if portal_id in portal_ids)
+        totals["property_requests"] = requests_total
         totals["total_leads"] = (
             totals["phone_clicks"] + totals["whatsapp_clicks"] + totals["inquiries"] + totals["property_requests"]
         )

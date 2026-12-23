@@ -1,12 +1,13 @@
 from rest_framework import serializers
 
+from core.classes.serializer_fields import PhoneField
 from core.models import PropertyRequest, Purpose
 
 
 class PublicContactMessageSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
     email = serializers.EmailField(max_length=120)
-    phone = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
+    phone = PhoneField(require_area_code=False, required=False, allow_blank=True, default="")
     subject = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     message = serializers.CharField(max_length=4000)
     recaptcha_token = serializers.CharField(required=False, allow_blank=True)
@@ -15,7 +16,7 @@ class PublicContactMessageSerializer(serializers.Serializer):
 class PublicPropertyRequestSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     email = serializers.EmailField(max_length=120)
-    phone = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
+    phone = PhoneField(require_area_code=False, required=False, allow_blank=True, default="")
     purpose = serializers.ChoiceField(choices=Purpose.choices)
     property_type = serializers.UUIDField(required=False, allow_null=True, default=None)
     city = serializers.UUIDField(required=False, allow_null=True, default=None)
@@ -25,7 +26,6 @@ class PublicPropertyRequestSerializer(serializers.Serializer):
     is_in_condominium = serializers.BooleanField(required=False, allow_null=True, default=None)
     funding = serializers.ChoiceField(choices=PropertyRequest.Funding.choices, required=False, allow_blank=True, default="")
     message = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
-    is_partner_broadcast = serializers.BooleanField(required=False, default=False)
     recaptcha_token = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, attrs):
@@ -38,7 +38,7 @@ class PublicPropertyRequestSerializer(serializers.Serializer):
 class PublicAdvertiserLeadSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
     email = serializers.EmailField(max_length=120)
-    phone = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
+    phone = PhoneField(require_area_code=False, required=False, allow_blank=True, default="")
     company = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     message = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
     recaptcha_token = serializers.CharField(required=False, allow_blank=True)
