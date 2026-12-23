@@ -524,14 +524,20 @@ def send_password_changed_email(user_id, run: DispatchRun | None = None) -> int:
 # ---------------------------------------------------------------------------
 # Relatórios
 # ---------------------------------------------------------------------------
-def send_monthly_report_email(advertiser, totals: dict, period_label: str) -> int:
+def monthly_report_message(advertiser, totals: dict, period_label: str, heading: str = "Relatório mensal") -> dict:
     """
-    Relatório mensal ao anunciante (legado: ``EstatisticaDispararRelatorio.php``)
+    Assunto, destinatário e contexto do relatório de estatísticas do anunciante
+
+    Usado pelo envio e pela pré-visualização do admin, para os dois mostrarem o mesmo e-mail.
 
     Args:
         advertiser: anunciante (com ``portal`` carregado)
         totals: saída de ``AdvertiserStatsService.period``
-        period_label: ex.: "Novembro/2026"
+        period_label: ex.: "Novembro/2026" ou "01/12/2026 a 22/12/2026"
+        heading: título do e-mail e do assunto ("Relatório mensal" ou "Relatório do período")
+
+    Returns:
+        dict com ``to_email``, ``to_name``, ``subject``, ``template`` e ``context``
     """
     portal = advertiser.portal
 
@@ -547,18 +553,14 @@ def send_monthly_report_email(advertiser, totals: dict, period_label: str) -> in
     ]
     if advertiser.receives_property_requests:
         rows.append({"label": "Encomendas", "value": fmt(totals["property_requests"])})
-    return _send(
-        portal,
-        kind=dispatch_log.KIND_MONTHLY_REPORT,
-        source=advertiser,
-        advertiser=advertiser,
-        to_email=advertiser.email,
-        to_name=advertiser.name,
-        subject=f"{portal.name} - Relatório Mensal {advertiser.name}",
-        template="monthly_report.html",
-        reply_to=portal.email,
-        tags=["monthly_report"],
-        context={
+    return {
+        "to_email": advertiser.email,
+        "to_name": advertiser.name,
+        # Mês fechado mantém o assunto do legado ("Relatório Mensal").
+        "subject": f"{portal.name} - {'Relatório Mensal' if heading == 'Relatório mensal' else heading} {advertiser.name}",
+        "template": "monthly_report.html",
+        "context": {
+            "heading": heading,
             "advertiser_name": advertiser.name,
             "period_label": period_label,
             "rows": rows,
@@ -566,6 +568,39 @@ def send_monthly_report_email(advertiser, totals: dict, period_label: str) -> in
             "panel_url": f"{portal_site_url(portal)}/painel/estatisticas",
             "footer_note": AUTOMATIC_NOTE,
         },
+    }
+
+
+def render_report_preview(advertiser, message: dict) -> str:
+    """HTML final de ``monthly_report_message``, com a marca do portal, sem enviar nada."""
+    from django.template.loader import render_to_string
+
+    return render_to_string(message["template"], portal_email_context(advertiser.portal, **message["context"]))
+
+
+def send_monthly_report_email(advertiser, totals: dict, period_label: str, heading: str = "Relatório mensal") -> int:
+    """
+    Relatório de estatísticas ao anunciante (legado: ``EstatisticaDispararRelatorio.php``)
+
+    Args:
+        advertiser: anunciante (com ``portal`` carregado)
+        totals: saída de ``AdvertiserStatsService.period``
+        period_label: ex.: "Novembro/2026"
+        heading: "Relatório mensal" (mês fechado) ou "Relatório do período"
+    """
+    message = monthly_report_message(advertiser, totals, period_label, heading)
+    return _send(
+        advertiser.portal,
+        kind=dispatch_log.KIND_MONTHLY_REPORT,
+        source=advertiser,
+        advertiser=advertiser,
+        to_email=message["to_email"],
+        to_name=message["to_name"],
+        subject=message["subject"],
+        template=message["template"],
+        reply_to=advertiser.portal.email,
+        tags=["monthly_report"],
+        context=message["context"],
     )
 
 

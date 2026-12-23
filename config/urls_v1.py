@@ -15,6 +15,7 @@ from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 from core.views import (
     AdPlacementViewSet,
     AdvertiserLeadViewSet,
+    AdvertiserStatsViewSet,
     AdvertiserViewSet,
     AdViewSet,
     BannerViewSet,
@@ -85,6 +86,7 @@ router.register(r"property-requests", PropertyRequestViewSet, basename="property
 router.register(r"advertiser-leads", AdvertiserLeadViewSet, basename="advertiser-lead")
 router.register(r"property-contact-clicks", PropertyContactClickViewSet, basename="property-contact-click")
 router.register(r"property-view-stats", PropertyViewStatsViewSet, basename="property-view-stats")
+router.register(r"advertiser-stats", AdvertiserStatsViewSet, basename="advertiser-stats")
 router.register(r"rejected-submissions", RejectedSubmissionViewSet, basename="rejected-submission")
 router.register(r"dispatches", DispatchViewSet, basename="dispatch")
 router.register(r"xml-import-runs", XmlImportRunViewSet, basename="xml-import-run")

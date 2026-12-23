@@ -15,6 +15,12 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Adicionado
+- **Estatísticas por anunciante no admin** (`/api/v1/advertiser-stats/`, `view_name` `advertiser_stats`;
+  legado: `Estatistica.php`). Resumo do período por imobiliária (imóveis, visualizações, telefone,
+  WhatsApp, mensagens, encomendas, total e %), pré-visualização do e-mail de relatório (`preview/`) e
+  envio aos escolhidos em segundo plano (`send/`, um `Dispatch` por e-mail). O relatório ganhou
+  `monthly_report_message` (mesmo conteúdo para envio e pré-visualização) e título "Relatório do
+  período" fora de mês fechado. **Requer `manage.py seedpermissions`** para criar a permissão.
 - **Portal sem cidade principal.** `Portal.main_city` passa a aceitar vazio (`null=True, blank=True`);
   nesse caso o site fala em "Região Serrana do RJ" (`core.models.NO_MAIN_CITY_REGION`), com "na"/"da"
   no lugar de "em"/"de", e o e-mail de boas-vindas usa a mesma região. **Requer migration nova do `core`.**

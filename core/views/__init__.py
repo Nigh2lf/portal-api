@@ -2,6 +2,7 @@ from core.modules.ad.view import AdViewSet
 from core.modules.ad_placement.view import AdPlacementViewSet
 from core.modules.advertiser.view import AdvertiserViewSet
 from core.modules.advertiser_lead.view import AdvertiserLeadViewSet
+from core.modules.advertiser_stats.view import AdvertiserStatsViewSet
 from core.modules.auth.view import ViewTokenObtainPair
 from core.modules.banner.view import BannerViewSet
 from core.modules.blocked_sender.view import BlockedSenderViewSet
@@ -60,6 +61,7 @@ __all__ = [
     "PropertyTypeViewSet",
     "PropertyViewSet",
     "PropertyViewStatsViewSet",
+    "AdvertiserStatsViewSet",
     "PublicAssetViewSet",
     "RejectedFeatureViewSet",
     "RejectedPropertyViewSet",
