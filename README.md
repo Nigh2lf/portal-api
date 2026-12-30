@@ -4,7 +4,7 @@ API REST Django + DRF pronta para produção. Autenticação JWT, envelope padro
 
 ## Stack
 
-- **Python 3.10+** · **Django 4.2** · **DRF 3.14**
+- **Python 3.10+** · **Django 5.2** · **DRF 3.18**
 - **SimpleJWT** com rotação + blacklist
 - **drf-spectacular** (Swagger / Redoc)
 - **MySQL** (prod) / **SQLite** (dev)
