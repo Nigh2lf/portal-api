@@ -173,7 +173,7 @@ class PropertyDetailSerializer(serializers.ModelSerializer):
     photos = PropertyPhotoSerializer(many=True, read_only=True)
     fees = PropertyFeeSerializer(many=True, read_only=True)
     cover_photo_url = serializers.SerializerMethodField()
-    views = PropertyViewStatsSerializer(source="view_stats", read_only=True, default=None)
+    views = PropertyViewStatsSerializer(source="view_stats", read_only=True, allow_null=True)
 
     class Meta:
         model = Property

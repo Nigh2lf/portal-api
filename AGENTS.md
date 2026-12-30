@@ -395,7 +395,7 @@ Mensagens curtas, em português, no imperativo:
 
 ## 5. Stack (não tente trocar)
 
-- Django 4.2 + DRF 3.14 + SimpleJWT (rotation + blacklist) + drf-spectacular
+- Django 5.2 + DRF 3.18 + SimpleJWT (rotation + blacklist) + drf-spectacular
 - Python 3.10+ · MySQL prod / SQLite dev · python-dotenv
 - Storage: S3 (`MediaStorage` privado, `PublicMediaStorage` público) ou filesystem
 - APIs externas: **Brevo** (e-mail, `BREVO_API_KEY`) e **ViaCEP** (CEP, cache em `PostalCode`).

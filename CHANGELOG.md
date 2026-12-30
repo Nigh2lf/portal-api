@@ -15,6 +15,14 @@ de qual versão deste boilerplate vocês saíram.
 ## [Unreleased]
 
 ### Alterado
+- **Django 5.2.20 (LTS).** Saiu do 4.2.5, que estava cerca de três anos atrás nas correções de
+  segurança. Subiram junto, para ficar compatíveis: DRF 3.18.3, SimpleJWT 5.5.1, django-filter 26.1,
+  django-cors-headers 4.9.0, django-storages 1.14.6, drf-spectacular 0.30.0, django-otp 1.8.1,
+  mysqlclient 2.3.2, asgiref 3.12.1 e sqlparse 0.6.1. `DEFAULT_FILE_STORAGE` e `STATICFILES_STORAGE`
+  (removidos no Django 5.1) viraram `STORAGES` no `settings.py`. No detalhe do imóvel do admin, o
+  campo `views` trocou `default=None` por `allow_null=True`: o DRF novo recusa `default=None` em campo
+  com nome de relação para-muitos; a resposta continua igual (`null` sem estatística). Sem migration
+  nova. O driver exige `pkg-config` e `default-libmysqlclient-dev` no servidor para compilar.
 - **Telefone gravado só com dígitos.** `PhoneField` (`core/classes/serializer_fields.py`) limpa a
   máscara e o 55 do país ("(24) 99999-9116" → "24999999116") em portal, anunciante (admin, painel e
   cadastro) e nos formulários de visitante. No admin, painel e cadastro exige DDD (10 ou 11 dígitos);
